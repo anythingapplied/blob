@@ -158,10 +158,18 @@ async fn main() {
         .unwrap_or(3000);
     let data_dir = std::env::var("DATA_DIR").unwrap_or_else(|_| "./data".into());
     std::fs::create_dir_all(&data_dir).expect("create DATA_DIR");
-    let db_path = format!("{data_dir}/blob.db");
+    let db_path = std::path::Path::new(&data_dir)
+        .join("blob.db")
+        .to_string_lossy()
+        .to_string();
+    let url = if db_path.starts_with('/') {
+        format!("sqlite://{db_path}?mode=rwc")
+    } else {
+        format!("sqlite://./{db_path}?mode=rwc")
+    };
     let db = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect(&format!("sqlite://{db_path}"))
+        .connect(&url)
         .await
         .expect("connect to database");
     sqlx::query(
@@ -186,8 +194,8 @@ async fn main() {
     let api = Router::new()
         .route("/api/health", get(health))
         .route("/api/rooms", post(create_room))
-        .route("/api/rooms/:id", get(room_info))
-        .route("/api/rooms/:id/ws", get(ws_handler))
+        .route("/api/rooms/{id}", get(room_info))
+        .route("/api/rooms/{id}/ws", get(ws_handler))
         .route("/api/leaderboard", get(leaderboard));
 
     let app = Router::new()

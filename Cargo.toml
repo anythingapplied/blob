@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "blob-core",
+    "blob-api",
+]
+resolver = "2"

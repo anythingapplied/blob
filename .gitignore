@@ -1,0 +1,12 @@
+/target
+/data
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+node_modules/
+dist/
+frontend/dist/
+.env
+backend.log
+frontend.log

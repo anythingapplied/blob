@@ -378,21 +378,15 @@ function Controls({ game, board, setBoard, send, isHost }: BoardProps & { isHost
         </p>
         <div className="shape-preview">
           <ShapeIcon die={die ?? 1} />
-          <span>{action === 'eat' ? 'Eating' : 'Growing'} with a <strong>{die}</strong></span>
+          <span>{action === 'eat' ? 'Eating' : 'Growing'} with the <strong>{die}</strong> shape.</span>
         </div>
-        <div className="die-grid">
-          {[1, 2, 3, 4, 5, 6].map((d) => (
-            <button
-              key={d}
-              className={board?.startsWith(`${d}`) ? 'die selected' : 'die'}
-              onClick={() => setBoard(`${d}`)}
-            >
-              <ShapeIcon die={d} />
-              <span>{d}</span>
-            </button>
-          ))}
-        </div>
-        <p className="fine">Pick a shape, then tap the grid to place it. Shapes can't be rotated.</p>
+        <button
+          className={board ? 'die selected' : 'primary'}
+          onClick={() => setBoard(board ? null : `${die}`)}
+        >
+          {board ? '✓ Shape selected — tap the grid' : `Select the ${die} shape`}
+        </button>
+        <p className="fine">Shapes can't be rotated, flipped or mirrored.</p>
       </section>
     )
   }

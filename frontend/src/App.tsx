@@ -263,26 +263,37 @@ function Board({ game, board, setBoard, send }: BoardProps) {
     return m
   }, [game.city.pieces])
 
+  const [hover, setHover] = useState<Point | null>(null)
+
   const preview = useMemo(() => {
     if (!board) return new Set<string>()
-    const [die, bx, by] = board.split(':').map(Number)
-    return new Set(shapeCells(die, bx, by).map(key))
-  }, [board])
+    if (board === 'bonus') return hover ? new Set([key(hover)]) : new Set<string>()
+    const die = Number(board.split(':')[0])
+    const anchor = hover ?? {
+      x: Math.floor(GRID / 2) - Math.floor((SHAPES[die]?.[0]?.x ?? 0)),
+      y: Math.floor(GRID / 2) - Math.floor((SHAPES[die]?.[0]?.y ?? 0)),
+    }
+    return new Set(shapeCells(die, anchor.x, anchor.y).map(key))
+  }, [board, hover])
 
   const handleTap = (x: number, y: number) => {
     if (!board) return
-    const [die] = board.split(':').map(Number)
-    const err = validatePlacement(game.blob, die, x, y)
-    if (err) {
+    if (board === 'bonus') {
+      send({ t: 'place_bonus', x, y })
       setBoard(null)
+      setHover(null)
       return
     }
+    const die = Number(board.split(':')[0])
+    const err = validatePlacement(game.blob, die, x, y)
+    if (err) return // keep the shape selected so the player can try elsewhere
     if (game.phase === 'Eating') {
       send({ t: 'place_eat', die, x, y })
     } else if (game.phase === 'Growing') {
       send({ t: 'place_grow', die, x, y })
     }
     setBoard(null)
+    setHover(null)
   }
 
   return (
@@ -313,6 +324,7 @@ function Board({ game, board, setBoard, send }: BoardProps) {
                     : undefined
               }
               onClick={() => handleTap(x, y)}
+              onPointerMove={() => board && setHover({ x, y })}
               aria-label={`cell ${x},${y}`}
             />
           )
@@ -372,8 +384,8 @@ function Controls({ game, board, setBoard, send, isHost }: BoardProps & { isHost
           {[1, 2, 3, 4, 5, 6].map((d) => (
             <button
               key={d}
-              className={board?.startsWith(`${d}:`) ? 'die selected' : 'die'}
-              onClick={() => setBoard(`${d}:${Math.floor(GRID / 2)}:${Math.floor(GRID / 2)}`)}
+              className={board?.startsWith(`${d}`) ? 'die selected' : 'die'}
+              onClick={() => setBoard(`${d}`)}
             >
               <ShapeIcon die={d} />
               <span>{d}</span>
@@ -388,12 +400,21 @@ function Controls({ game, board, setBoard, send, isHost }: BoardProps & { isHost
   if (game.phase === 'Bonus') {
     return (
       <section className="controls">
-        <p className="hint">Cover a city piece? Place a free bonus square!</p>
+        <p className="hint">
+          {board === 'bonus'
+            ? 'Tap a cell next to your blob for a bonus square.'
+            : 'Place a free bonus square, or skip.'}
+        </p>
         <div className="bonus-buttons">
-          <button onClick={() => send({ t: 'place_bonus', x: Math.floor(GRID / 2), y: Math.floor(GRID / 2) })}>
+          <button
+            className={board === 'bonus' ? 'selected' : ''}
+            onClick={() => setBoard(board === 'bonus' ? null : 'bonus')}
+          >
             +1 bonus square
           </button>
-          <button className="primary" onClick={() => send({ t: 'end_round' })}>Next round →</button>
+          <button className="primary" onClick={() => { setBoard(null); send({ t: 'end_round' }) }}>
+            Next round →
+          </button>
         </div>
       </section>
     )

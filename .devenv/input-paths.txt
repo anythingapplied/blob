@@ -1,8 +1,0 @@
-/home/dan/Projects/anythingapplied/blob/.devenv/bootstrap/bootstrapLib.nix
-/home/dan/Projects/anythingapplied/blob/.devenv/bootstrap/default.nix
-/home/dan/Projects/anythingapplied/blob/.devenv/bootstrap/resolve-lock.nix
-/home/dan/Projects/anythingapplied/blob/devenv.local.nix
-/home/dan/Projects/anythingapplied/blob/devenv.lock
-/home/dan/Projects/anythingapplied/blob/devenv.nix
-/home/dan/.config/nixpkgs/overlays
-/home/dan/.config/nixpkgs/overlays.nix

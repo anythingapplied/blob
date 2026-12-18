@@ -366,10 +366,10 @@ async fn handle_socket(socket: WebSocket, s: AppState, id: String, name: Option<
     let (mut out_tx, mut incoming) = socket.split();
     let send_task = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
-            if let Ok(text) = serde_json::to_string(&msg) {
-                if out_tx.send(Message::Text(text.into())).await.is_err() {
-                    break;
-                }
+            if let Ok(text) = serde_json::to_string(&msg)
+                && out_tx.send(Message::Text(text.into())).await.is_err()
+            {
+                break;
             }
         }
     });

@@ -212,7 +212,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let count = s.rooms.read().await.len();
     Json(serde_json::json!({
         "status": "ok",
-        "commit": option_env!("GIT_COMMIT").unwrap_or("unknown"),
+        "commit": std::env::var("GIT_COMMIT").unwrap_or_else(|_| "unknown".into()),
         "rooms": count,
     }))
 }

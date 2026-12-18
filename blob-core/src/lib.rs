@@ -25,9 +25,9 @@ pub const RULES_VERSION: u32 = 1;
 pub const ROUNDS: usize = 16;
 /// Side length of the player's blob grid.
 pub const GRID: usize = 20;
-/// City grid dimensions.
-pub const CITY_W: i16 = 24;
-pub const CITY_H: i16 = 18;
+/// City grid dimensions (must fit inside the player's blob grid).
+pub const CITY_W: i16 = GRID as i16;
+pub const CITY_H: i16 = GRID as i16;
 
 /// Deterministic portable PRNG (SplitMix64).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -62,9 +62,16 @@ npm --prefix frontend run build
 
 ## Deploying
 
+Live at https://blob-that-ate-the-city.fly.dev/
+
+Pushes to `main` deploy automatically once checks pass. The `FLY_API_TOKEN`
+repository secret holds a deploy token scoped to this app
+(`fly tokens create deploy -a blob-that-ate-the-city`).
+
+To deploy manually:
+
 ```bash
 fly deploy --build-arg GIT_COMMIT=$(git rev-parse HEAD)
 ```
 
-Health check at `/api/health`. Pushes to `main` deploy automatically once
-checks pass and the `FLY_API_TOKEN` repository secret is set.
+Health check at `/api/health` reports the deployed commit.

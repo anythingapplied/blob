@@ -1,38 +1,49 @@
-export type Phase = 'Rolling' | 'Choosing' | 'Eating' | 'Growing' | 'Bonus' | 'Done'
+export type Phase = 'rolling' | 'choosing' | 'placing_city' | 'growing_defs' | 'placing_bonus' | 'done'
 
 export interface Point { x: number; y: number }
-export interface Shape { die: number; cells: Point[] }
 export interface Roll { die_a: number; die_b: number }
 
-export interface CityPiece {
+export interface Building {
   id: number
-  label: string
+  name: string
+  category: number
   cells: Point[]
-  points: number
 }
 
 export interface City {
   width: number
   height: number
-  pieces: CityPiece[]
+  buildings: Building[]
+  splats: Point[]
 }
 
-export interface Blob {
-  cells: [Point, number][]
-  bonus: number
+export interface DefGrid {
+  width: number
+  height: number
+  cells: [Point, number][] // [point, original die owner]
+}
+
+export interface RoundRecord {
+  round: number
+  roll: Roll
+  place_die: number | null
+  grow_die: number | null
 }
 
 export interface GameState {
   rules_version: number
   round: number
-  city: City
   rolls: Roll[]
   phase: Phase
   current_roll: Roll | null
-  eat_die: number | null
+  place_die: number | null
   grow_die: number | null
-  blob: Blob
-  eaten: number[]
+  defs: DefGrid
+  city: City
+  blob: Point[]
+  claimed_splats: Point[]
+  pending_bonus: number
+  round_log: RoundRecord[]
   finished: boolean
   score: number
 }
@@ -61,25 +72,21 @@ export type ServerMsg =
   | { t: 'error'; message: string }
   | { t: 'pong' }
 
-/** The six fixed polyominoes. No rotation or mirroring is ever allowed. */
-export const SHAPES: Record<number, Point[]> = {
-  1: [{ x: 0, y: 0 }],
-  2: [{ x: 0, y: 0 }, { x: 1, y: 0 }],
-  3: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }],
-  4: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }],
-  5: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 0, y: 2 }],
-  6: [
-    { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
-    { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 },
-  ],
+/** Fixed legend shapes used to GROW definitions (no rotation/flip). */
+export const LEGEND_SHAPES: Record<number, Point[]> = {
+  1: [{ x: 0, y: 0 }, { x: 1, y: 0 }],
+  2: [{ x: 0, y: 0 }, { x: 0, y: 1 }],
+  3: [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }], // missing upper-left
+  4: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }], // missing upper-right
+  5: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }], // missing lower-right
+  6: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], // missing lower-left
 }
 
 export const DIE_COLORS: Record<number, string> = {
-  0: '#fbbf24', // bonus (gold)
-  1: '#ef4444',
-  2: '#f97316',
-  3: '#eab308',
-  4: '#22c55e',
-  5: '#3b82f6',
-  6: '#a855f7',
+  1: '#e74c3c',
+  2: '#e67e22',
+  3: '#f1c40f',
+  4: '#2ecc71',
+  5: '#3498db',
+  6: '#9b59b6',
 }

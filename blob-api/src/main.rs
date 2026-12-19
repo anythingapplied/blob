@@ -12,7 +12,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use blob_core::{GameState, Placement};
+use blob_core::GameState;
 use futures::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, sqlite::SqlitePoolOptions};
@@ -100,11 +100,12 @@ impl Room {
 enum ClientMsg {
     SetName { name: String },
     Roll,
-    Choose { eat: u8, grow: u8 },
-    PlaceEat { die: u8, x: i16, y: i16 },
-    PlaceGrow { die: u8, x: i16, y: i16 },
+    Choose { place_die: u8, grow_die: u8 },
+    SwitchChoice,
+    PlaceCity { x: i16, y: i16 },
+    GrowDef { x: i16, y: i16 },
+    SkipCity,
     PlaceBonus { x: i16, y: i16 },
-    EndRound,
     NewGame,
     Ping,
 }
@@ -527,18 +528,13 @@ async fn apply(
             }
             player.name = n.to_string();
         }
-        ClientMsg::Roll => g.roll()?,
-        ClientMsg::Choose { eat, grow } => g.choose_dice(eat, grow)?,
-        ClientMsg::PlaceEat { die, x, y } => {
-            g.place_eat(Placement { die, x, y })?
-        }
-        ClientMsg::PlaceGrow { die, x, y } => {
-            g.place_grow(Placement { die, x, y })?
-        }
-        ClientMsg::PlaceBonus { x, y } => {
-            g.place_bonus(blob_core::Point::new(x, y))?
-        }
-        ClientMsg::EndRound => g.end_round()?,
+        ClientMsg::Roll => { g.roll()?; }
+        ClientMsg::Choose { place_die, grow_die } => g.choose(place_die, grow_die)?,
+        ClientMsg::SwitchChoice => g.switch_choice()?,
+        ClientMsg::PlaceCity { x, y } => g.place_city(x, y)?,
+        ClientMsg::GrowDef { x, y } => g.grow_def(x, y)?,
+        ClientMsg::SkipCity => g.skip_city_placement()?,
+        ClientMsg::PlaceBonus { x, y } => g.place_bonus(x, y)?,
         ClientMsg::NewGame => {
             if room.host != token {
                 return Err("Only the host can start a new game".into());

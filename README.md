@@ -1,77 +1,58 @@
-# The Blob that Ate the City
+# The Blob that Ate the City (web)
 
-A mobile-first web implementation of Joe Hout's roll-and-write game. Rust rules
-engine, Rust API, React client, SQLite persistence, deployed on Fly.io.
+A web version of **The Blob that Ate the City**, a roll-and-write game by Joe Hout / Beluga Bliss Games.
 
-Every player in a room rolls the same 16 pairs of dice (from one shared seed),
-but places their own shapes and grows their own blob independently. Create a
-room, share the link, and play together — or open it solo.
+This is an unofficial fan-made digital adaptation for playtesting/convenience. It is not affiliated with or endorsed by Beluga Bliss Games. Please support the original: <https://belugablissgames.itch.io/the-blob-that-ate-the-city>.
 
-## Layout
+## How it works
 
-| Path | What it is |
-|---|---|
-| `blob-core/` | Pure rules engine. No I/O, deterministic, reusable from other tools. |
-| `blob-api/` | HTTP + WebSocket server and SQLite persistence. |
-| `frontend/` | React + Vite + TypeScript client. |
+- **Two play areas** (matching the sheet):
+  - **Top: Die Definitions (21x14).** Six dice start with their printed tetromino definitions. Over time you expand these definitions.
+  - **Bottom: City (24x24).** You place blob shapes into the city to devour buildings and collect splats.
+- **Each round (16 rounds):** roll 2 dice.
+  1. Choose one die to **place in the city** using that die's *current definition shape* (the whole connected definition, including growth/merges).
+  2. Use the other die to **grow that same definition** in the top grid by adding that die's fixed legend shape (orthogonally adjacent, no overlap, no rotate/flip).
+- **Placement (city):** first placement may go anywhere legal; later placements must connect orthogonally to your existing blob. No overlap, no going outside the city, no rotate/mirror. You may place over buildings (that's the point) but not over your own blob.
+- **Merging definitions:** if a definition grows until it joins another die's definition, they become one combined shape. Either die then places/grows the whole combined shape.
+- **Splats:** placing over a splat gives a bonus 1x1 square, placed immediately (normal placement rules).
+- **Scoring:** points for each fully covered building/object (cars 5, trucks 7, churches 9, carts 11, shops 13, L-buildings/statue 15, skyscrapers 18) + the number of squares in the largest merged definition shape in the top grid.
+- **Multiplayer:** rooms share the same 16 dice rolls (same seed). Each player plays their own blob. Compare scores at the end.
 
-## Running locally
+The city layout/definitions are encoded from the published sheet description; if you spot a mismatch vs the real sheet image, please open an issue.
 
-```bash
-# Backend (:3000)
-cd blob-api && cargo run
+## Stack
 
-# Frontend (:5173, proxies /api to the backend)
-cd frontend && npm install && npm run dev
+- `blob-core/` — pure Rust rules engine (deterministic, no I/O)
+- `blob-api/` — Axum + WebSocket + SQLite room server
+- `frontend/` — React + Vite + TypeScript
+
+## Dev
+
+```sh
+# backend
+devenv shell cargo run -p blob-api
+# frontend
+devenv shell npm --prefix frontend install
+devenv shell npm --prefix frontend run dev
 ```
-
-Or with devenv:
-
-```bash
-devenv shell
-devenv shell -- npm --prefix frontend install
-```
-
-`DATA_DIR` sets where `blob.db` lives (default `./data`).
-
-## The rules (digital adaptation)
-
-The printed game has sheets of polyominoes keyed to die faces 1–6. This
-adaptation uses fixed orientations (never rotated, flipped or mirrored):
-
-- 1 = single square
-- 2 = domino
-- 3 = L-tromino
-- 4 = 2×2 square
-- 5 = P-pentomino
-- 6 = 3×2 rectangle
-
-Each of 16 rounds: roll two dice, choose which eats and which grows, place the
-eating shape connected to your blob, then grow a shape out of it. Cover every
-square of a city piece to devour it. Final score = points from devoured pieces
-plus one per square in your largest connected blob area. First placement is
-free; all later ones must touch the blob.
 
 ## Tests
 
-```bash
-cargo test
-npm --prefix frontend test
-npm --prefix frontend run build
+```sh
+devenv shell cargo test --workspace
+devenv shell npm --prefix frontend test
+devenv shell npm --prefix frontend run build
 ```
 
-## Deploying
+## Deploy (Fly.io)
 
-Live at https://blob-that-ate-the-city.fly.dev/
+The app is configured for Fly (`fly.toml`) with a persistent SQLite volume.
 
-Pushes to `main` deploy automatically once checks pass. The `FLY_API_TOKEN`
-repository secret holds a deploy token scoped to this app
-(`fly tokens create deploy -a blob-that-ate-the-city`).
-
-To deploy manually:
-
-```bash
-fly deploy --build-arg GIT_COMMIT=$(git rev-parse HEAD)
+```sh
+fly launch --copy-config --no-deploy
+fly volumes create blob_data --size 1 --region iad
+fly secrets set RUST_LOG=info
+fly deploy
 ```
 
-Health check at `/api/health` reports the deployed commit.
+Pushing to `main` runs checks and then auto-deploys (requires `FLY_API_TOKEN` repo secret).

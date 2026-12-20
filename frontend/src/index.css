@@ -184,3 +184,25 @@ button:hover { filter: brightness(1.15); }
 .players li { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #2a2144; }
 .players li.you { color: #e9d5ff; }
 .status { color: #e9d5ff; margin: 8px 0; }
+
+/* Board editor */
+.editor .topbar h2 { margin: 0; font-size: 18px; }
+.badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; }
+.badge.ok { background: #166534; color: #bbf7d0; }
+.badge.bad { background: #7f1d1d; color: #fecaca; }
+.edit-cell { position: relative; }
+.edit-cell.selected { outline: 2px solid #fff; outline-offset: -2px; z-index: 2; }
+.edit-cell .bid { font-size: 9px; color: #fff; opacity: 0.85; pointer-events: none; }
+.splat-mark { position: absolute; color: #3a1d0d; font-size: 16px; font-weight: 900; text-shadow: 0 0 2px #fff; pointer-events: none; }
+.splat { color: #fff !important; background: #e65100; border-radius: 50%; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; pointer-events: none; }
+.splat.claimed { background: #388e3c; }
+button.active, a.button.active { background: #6d28d9; border-color: #a855f7; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+a.button { display: inline-flex; align-items: center; padding: 8px 12px; background: #2a2144; color: #fff; border: 1px solid #4c3d8a; border-radius: 8px; text-decoration: none; font-size: 14px; }
+.issues { list-style: none; padding: 0; margin: 0 0 8px; }
+.issues li { padding: 3px 0; }
+.issues li.bad, .bad { color: #fca5a5; }
+.piece-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.piece { text-align: left; display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 5px 8px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+textarea { background: #120c24; color: #fff; border: 1px solid #4c3d8a; border-radius: 8px; padding: 8px; font-family: monospace; }

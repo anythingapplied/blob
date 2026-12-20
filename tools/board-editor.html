@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board Editor (local / temporary)</title>
+<style>
+  body { font: 14px system-ui, sans-serif; background:#120c24; color:#eee; margin:16px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .muted { color:#a89cc8; font-size:12px; }
+  .wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+  .panel { background:#1c1533; border:1px solid #31265a; border-radius:12px; padding:12px; }
+  .grid { display:grid; grid-template-columns:repeat(24,22px); width:max-content; background:#111; border:2px solid #666; }
+  .cell { width:22px; height:22px; box-sizing:border-box; border:1px solid #2a2a2a; position:relative; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .cell.selected { outline:2px solid #fff; outline-offset:-2px; z-index:2; }
+  .bid { font-size:9px; color:#fff; opacity:.85; pointer-events:none; }
+  .splat { position:absolute; color:#3a1d0d; font-size:16px; font-weight:900; text-shadow:0 0 2px #fff; pointer-events:none; }
+  button { background:#2a2144; color:#fff; border:1px solid #4c3d8a; padding:6px 10px; border-radius:8px; cursor:pointer; margin:2px; }
+  button.active { background:#6d28d9; border-color:#a855f7; }
+  button:disabled { opacity:.4; }
+  .piece { display:block; width:100%; text-align:left; font-size:12px; padding:4px 6px; margin:2px 0; }
+  .swatch { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:middle; }
+  .list { max-height:230px; overflow:auto; }
+  .good { color:#86efac; } .bad { color:#fca5a5; }
+  textarea { width:100%; background:#120c24; color:#fff; border:1px solid #4c3d8a; border-radius:8px; padding:8px; font-family:monospace; }
+  .side { width:300px; }
+</style>
+</head>
+<body>
+<h1>Board editor — local / temporary</h1>
+<div class="muted">Click a building or splat to select, then click a cell to move its top-left there. Nudge with arrows. Saved in this browser. Export JSON and paste it to me when done.</div>
+<div id="msg" class="muted"></div>
+<div class="wrap">
+  <div class="panel">
+    <div>
+      <button id="modeSelect">Select mode</button>
+      <button id="cancel">Cancel</button>
+      <button id="up">↑</button><button id="left">←</button><button id="down">↓</button><button id="right">→</button>
+      <button id="addSplat">+ Splat</button><button id="del">Delete selected</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="muted" id="selinfo"></div>
+  </div>
+  <div class="side">
+    <div class="panel">
+      <h3>Validation</h3>
+      <div id="validation"></div>
+    </div>
+    <div class="panel"><h3>Buildings</h3><div class="list" id="blist"></div></div>
+    <div class="panel"><h3>Splats</h3><div class="list" id="slist"></div></div>
+    <div class="panel">
+      <h3>Export / Import</h3>
+      <button id="copyJson">Copy JSON</button><button id="copyRust">Copy Rust</button><button id="download">Download</button>
+      <textarea id="imp" rows="4" placeholder="Paste board JSON here"></textarea>
+      <button id="import">Import</button><button id="reset">Reset</button>
+    </div>
+  </div>
+</div>
+<script>
+const DEFAULT = {"buildings": [{"id": 1, "name": "Garbage Truck", "category": 7, "cells": [{"x": 1, "y": 1}, {"x": 2, "y": 1}, {"x": 3, "y": 1}, {"x": 1, "y": 2}, {"x": 2, "y": 2}, {"x": 3, "y": 2}]}, {"id": 2, "name": "Garbage Truck", "category": 7, "cells": [{"x": 20, "y": 1}, {"x": 21, "y": 1}, {"x": 22, "y": 1}, {"x": 20, "y": 2}, {"x": 21, "y": 2}, {"x": 22, "y": 2}]}, {"id": 3, "name": "Garbage Truck", "category": 7, "cells": [{"x": 16, "y": 12}, {"x": 17, "y": 12}, {"x": 18, "y": 12}, {"x": 16, "y": 13}, {"x": 17, "y": 13}, {"x": 18, "y": 13}]}, {"id": 4, "name": "Garbage Truck", "category": 7, "cells": [{"x": 5, "y": 21}, {"x": 6, "y": 21}, {"x": 7, "y": 21}, {"x": 5, "y": 22}, {"x": 6, "y": 22}, {"x": 7, "y": 22}]}, {"id": 5, "name": "Shop", "category": 13, "cells": [{"x": 6, "y": 9}, {"x": 7, "y": 9}, {"x": 8, "y": 9}, {"x": 6, "y": 10}, {"x": 7, "y": 10}, {"x": 8, "y": 10}, {"x": 6, "y": 11}, {"x": 7, "y": 11}, {"x": 8, "y": 11}]}, {"id": 6, "name": "Shop", "category": 13, "cells": [{"x": 19, "y": 15}, {"x": 20, "y": 15}, {"x": 21, "y": 15}, {"x": 19, "y": 16}, {"x": 20, "y": 16}, {"x": 21, "y": 16}, {"x": 19, "y": 17}, {"x": 20, "y": 17}, {"x": 21, "y": 17}]}, {"id": 7, "name": "Shop", "category": 13, "cells": [{"x": 8, "y": 18}, {"x": 9, "y": 18}, {"x": 10, "y": 18}, {"x": 8, "y": 19}, {"x": 9, "y": 19}, {"x": 10, "y": 19}, {"x": 8, "y": 20}, {"x": 9, "y": 20}, {"x": 10, "y": 20}]}, {"id": 8, "name": "Skyscraper", "category": 18, "cells": [{"x": 6, "y": 1}, {"x": 7, "y": 1}, {"x": 6, "y": 2}, {"x": 7, "y": 2}, {"x": 6, "y": 3}, {"x": 7, "y": 3}, {"x": 6, "y": 4}, {"x": 7, "y": 4}, {"x": 6, "y": 5}, {"x": 7, "y": 5}, {"x": 6, "y": 6}, {"x": 7, "y": 6}]}, {"id": 9, "name": "Skyscraper", "category": 18, "cells": [{"x": 21, "y": 8}, {"x": 22, "y": 8}, {"x": 21, "y": 9}, {"x": 22, "y": 9}, {"x": 21, "y": 10}, {"x": 22, "y": 10}, {"x": 21, "y": 11}, {"x": 22, "y": 11}, {"x": 21, "y": 12}, {"x": 22, "y": 12}, {"x": 21, "y": 13}, {"x": 22, "y": 13}]}, {"id": 10, "name": "Skyscraper", "category": 18, "cells": [{"x": 1, "y": 17}, {"x": 2, "y": 17}, {"x": 1, "y": 18}, {"x": 2, "y": 18}, {"x": 1, "y": 19}, {"x": 2, "y": 19}, {"x": 1, "y": 20}, {"x": 2, "y": 20}, {"x": 1, "y": 21}, {"x": 2, "y": 21}, {"x": 1, "y": 22}, {"x": 2, "y": 22}]}, {"id": 11, "name": "Skyscraper", "category": 18, "cells": [{"x": 12, "y": 17}, {"x": 13, "y": 17}, {"x": 12, "y": 18}, {"x": 13, "y": 18}, {"x": 12, "y": 19}, {"x": 13, "y": 19}, {"x": 12, "y": 20}, {"x": 13, "y": 20}, {"x": 12, "y": 21}, {"x": 13, "y": 21}, {"x": 12, "y": 22}, {"x": 13, "y": 22}]}, {"id": 12, "name": "Car", "category": 5, "cells": [{"x": 13, "y": 1}, {"x": 14, "y": 1}, {"x": 12, "y": 2}, {"x": 13, "y": 2}, {"x": 14, "y": 2}]}, {"id": 13, "name": "Car", "category": 5, "cells": [{"x": 3, "y": 4}, {"x": 4, "y": 4}, {"x": 2, "y": 5}, {"x": 3, "y": 5}, {"x": 4, "y": 5}]}, {"id": 14, "name": "Car", "category": 5, "cells": [{"x": 3, "y": 14}, {"x": 4, "y": 14}, {"x": 2, "y": 15}, {"x": 3, "y": 15}, {"x": 4, "y": 15}]}, {"id": 15, "name": "Car", "category": 5, "cells": [{"x": 15, "y": 15}, {"x": 16, "y": 15}, {"x": 14, "y": 16}, {"x": 15, "y": 16}, {"x": 16, "y": 16}]}, {"id": 16, "name": "Church", "category": 9, "cells": [{"x": 17, "y": 1}, {"x": 16, "y": 2}, {"x": 17, "y": 2}, {"x": 18, "y": 2}, {"x": 16, "y": 3}, {"x": 17, "y": 3}, {"x": 18, "y": 3}]}, {"id": 17, "name": "Church", "category": 9, "cells": [{"x": 5, "y": 16}, {"x": 4, "y": 17}, {"x": 5, "y": 17}, {"x": 6, "y": 17}, {"x": 4, "y": 18}, {"x": 5, "y": 18}, {"x": 6, "y": 18}]}, {"id": 18, "name": "Hot Dog Cart", "category": 11, "cells": [{"x": 11, "y": 5}, {"x": 12, "y": 5}, {"x": 10, "y": 6}, {"x": 11, "y": 6}, {"x": 12, "y": 6}, {"x": 10, "y": 7}, {"x": 11, "y": 7}, {"x": 12, "y": 7}]}, {"id": 19, "name": "Hot Dog Cart", "category": 11, "cells": [{"x": 21, "y": 4}, {"x": 22, "y": 4}, {"x": 20, "y": 5}, {"x": 21, "y": 5}, {"x": 22, "y": 5}, {"x": 20, "y": 6}, {"x": 21, "y": 6}, {"x": 22, "y": 6}]}, {"id": 20, "name": "Hot Dog Cart", "category": 11, "cells": [{"x": 21, "y": 20}, {"x": 22, "y": 20}, {"x": 20, "y": 21}, {"x": 21, "y": 21}, {"x": 22, "y": 21}, {"x": 20, "y": 22}, {"x": 21, "y": 22}, {"x": 22, "y": 22}]}, {"id": 21, "name": "L-Building", "category": 15, "cells": [{"x": 1, "y": 7}, {"x": 2, "y": 7}, {"x": 1, "y": 8}, {"x": 2, "y": 8}, {"x": 1, "y": 9}, {"x": 2, "y": 9}, {"x": 3, "y": 9}, {"x": 1, "y": 10}, {"x": 2, "y": 10}, {"x": 3, "y": 10}]}, {"id": 22, "name": "L-Building", "category": 15, "cells": [{"x": 15, "y": 5}, {"x": 16, "y": 5}, {"x": 15, "y": 6}, {"x": 16, "y": 6}, {"x": 15, "y": 7}, {"x": 16, "y": 7}, {"x": 17, "y": 7}, {"x": 15, "y": 8}, {"x": 16, "y": 8}, {"x": 17, "y": 8}]}, {"id": 23, "name": "L-Building", "category": 15, "cells": [{"x": 7, "y": 13}, {"x": 8, "y": 13}, {"x": 7, "y": 14}, {"x": 8, "y": 14}, {"x": 7, "y": 15}, {"x": 8, "y": 15}, {"x": 9, "y": 15}, {"x": 7, "y": 16}, {"x": 8, "y": 16}, {"x": 9, "y": 16}]}, {"id": 24, "name": "Statue of Liberty", "category": 15, "cells": [{"x": 11, "y": 9}, {"x": 11, "y": 10}, {"x": 12, "y": 10}, {"x": 11, "y": 11}, {"x": 12, "y": 11}, {"x": 11, "y": 12}, {"x": 12, "y": 12}, {"x": 11, "y": 13}, {"x": 12, "y": 13}]}], "splats": [{"x": 4, "y": 0}, {"x": 14, "y": 0}, {"x": 23, "y": 0}, {"x": 0, "y": 4}, {"x": 9, "y": 4}, {"x": 22, "y": 5}, {"x": 4, "y": 7}, {"x": 13, "y": 7}, {"x": 18, "y": 9}, {"x": 8, "y": 11}, {"x": 14, "y": 12}, {"x": 1, "y": 15}, {"x": 18, "y": 15}, {"x": 23, "y": 15}, {"x": 6, "y": 18}, {"x": 18, "y": 20}, {"x": 0, "y": 22}, {"x": 4, "y": 23}, {"x": 14, "y": 23}, {"x": 22, "y": 23}]};
+const KEY = 'blob-board-editor';
+const K = p => p.x + ',' + p.y;
+const COLORS = {5:'#8d6e63',7:'#78909c',9:'#90a4ae',11:'#a1887f',13:'#b0bec5',15:'#ce93d8',18:'#64b5f6'};
+let layout = (() => { try { const r = localStorage.getItem(KEY); if (r) { const p = JSON.parse(r); if (Array.isArray(p.buildings) && Array.isArray(p.splats)) return p; } } catch(e){} return structuredClone(DEFAULT); })();
+let sel = null, mode = 'select';
+const $ = id => document.getElementById(id);
+const save = () => localStorage.setItem(KEY, JSON.stringify(layout));
+const topLeft = cs => ({x: Math.min(...cs.map(c=>c.x)), y: Math.min(...cs.map(c=>c.y))});
+const msg = t => $('msg').textContent = t;
+
+function validate() {
+  const owner = new Map(), overlaps = [], edges = [];
+  for (const b of layout.buildings) for (const c of b.cells) {
+    const k = K(c);
+    if (owner.has(k) && owner.get(k) !== b.id) overlaps.push(`#${owner.get(k)}+#${b.id}@${k}`);
+    owner.set(k, b.id);
+    if (c.x<1||c.x>22||c.y<1||c.y>22) edges.push(`#${b.id}@${k}`);
+  }
+  const sets = layout.buildings.map(b => new Set(b.cells.map(K)));
+  const touching = [];
+  for (let i=0;i<sets.length;i++) for (let j=i+1;j<sets.length;j++) {
+    outer: for (const k of sets[i]) { const [x,y]=k.split(',').map(Number);
+      for (const n of [{x:x+1,y},{x:x-1,y},{x,y:y+1},{x,y:y-1}]) if (sets[j].has(K(n))) { touching.push(`#${layout.buildings[i].id}+#${layout.buildings[j].id}`); break outer; }
+    }
+  }
+  const splatOut = layout.splats.filter(p=>p.x<0||p.x>23||p.y<0||p.y>23).length;
+  return {overlaps,edges,touching,splatOut};
+}
+
+function render() {
+  const grid = $('grid'); grid.innerHTML = '';
+  const bl = new Map(); for (const b of layout.buildings) for (const c of b.cells) bl.set(K(c), b.id);
+  const ss = new Set(layout.splats.map(K));
+  for (let y=0;y<24;y++) for (let x=0;x<24;x++) {
+    const k = x+','+y, bid = bl.get(k), isS = ss.has(k);
+    const d = document.createElement('div'); d.className = 'cell';
+    d.style.background = bid ? (COLORS[layout.buildings.find(b=>b.id===bid).category]||'#556') : '#1a2a1a';
+    if ((sel && sel.kind==='building' && sel.id===bid) || (sel && sel.kind==='splat' && K(layout.splats[sel.index])===k)) d.classList.add('selected');
+    if (bid) { const s=document.createElement('span'); s.className='bid'; s.textContent=bid; d.appendChild(s); }
+    if (isS) { const s=document.createElement('span'); s.className='splat'; s.textContent='●'; d.appendChild(s); }
+    d.title = `${x},${y}${bid?' building #'+bid:''}${isS?' splat':''}`;
+    d.onclick = () => click(x,y);
+    grid.appendChild(d);
+  }
+  const blist=$('blist'); blist.innerHTML='';
+  layout.buildings.forEach(b => { const btn=document.createElement('button'); btn.className='piece'+(sel&&sel.kind==='building'&&sel.id===b.id?' active':'');
+    btn.innerHTML=`<span class="swatch" style="background:${COLORS[b.category]}"></span>#${b.id} ${b.name} (${b.category}pts)`;
+    btn.onclick=()=>{sel={kind:'building',id:b.id};mode='move';render();}; blist.appendChild(btn); });
+  const slist=$('slist'); slist.innerHTML='';
+  layout.splats.forEach((p,i) => { const btn=document.createElement('button'); btn.className='piece'+(sel&&sel.kind==='splat'&&sel.index===i?' active':'');
+    btn.textContent=`#${i+1} @ ${p.x},${p.y}`; btn.onclick=()=>{sel={kind:'splat',index:i};mode='move';render();}; slist.appendChild(btn); });
+  const r=validate(); const ok=!r.overlaps.length&&!r.touching.length&&!r.edges.length&&!r.splatOut;
+  $('validation').innerHTML=`<div class="${ok?'good':'bad'}">${ok?'VALID: no overlaps, touches or edge contact':'CONFLICTS'}</div>`+
+    `<div>Overlaps: ${r.overlaps.length}</div><div>Touching pairs: ${r.touching.length}</div>`+
+    `<div>Edge violations: ${r.edges.length}</div><div>Bad splats: ${r.splatOut}</div>`+
+    r.overlaps.slice(0,4).map(x=>`<div class="bad" style="font-size:11px">${x}</div>`).join('')+
+    r.touching.slice(0,4).map(x=>`<div class="bad" style="font-size:11px">${x}</div>`).join('');
+  $('selinfo').textContent = sel ? (sel.kind==='building' ? `Selected building #${sel.id} — top-left ${JSON.stringify(topLeft(layout.buildings.find(b=>b.id===sel.id).cells))}` : `Selected splat ${JSON.stringify(layout.splats[sel.index])}`) : 'Nothing selected.';
+  $('modeSelect').classList.toggle('active', mode==='select');
+  save();
+}
+
+function click(x,y) {
+  if (mode==='move' && sel) {
+    if (sel.kind==='building') layout.buildings = layout.buildings.map(b => { if (b.id!==sel.id) return b; const t=topLeft(b.cells), dx=x-t.x, dy=y-t.y; return {...b, cells:b.cells.map(c=>({x:c.x+dx,y:c.y+dy}))}; });
+    else layout.splats = layout.splats.map((s,i)=> i===sel.index?{x,y}:s);
+    render(); return;
+  }
+  const bl = new Map(); for (const b of layout.buildings) for (const c of b.cells) bl.set(K(c), b.id);
+  const bid=bl.get(x+','+y);
+  if (bid!==undefined) { sel={kind:'building',id:bid}; mode='move'; render(); return; }
+  const si=layout.splats.findIndex(s=>s.x===x&&s.y===y);
+  if (si>=0) { sel={kind:'splat',index:si}; mode='move'; render(); }
+}
+function nudge(dx,dy) { if(!sel)return;
+  if(sel.kind==='building') layout.buildings=layout.buildings.map(b=> b.id===sel.id?{...b,cells:b.cells.map(c=>({x:c.x+dx,y:c.y+dy}))}:b);
+  else layout.splats=layout.splats.map((s,i)=>i===sel.index?{x:s.x+dx,y:s.y+dy}:s); render(); }
+function toRust() { return layout.buildings.map(b=>`        add_cells(&mut buildings, &mut id, "${b.name}", ${b.category}, vec![\n            ${b.cells.map(c=>`Point::new(${c.x}, ${c.y})`).join(', ')},\n        ]);`).join('\n')+`\n\n        let splats = vec![\n            ${layout.splats.map(p=>`Point::new(${p.x}, ${p.y})`).join(', ')},\n        ];`; }
+async function copy(t,l) { try { await navigator.clipboard.writeText(t); msg(l+' copied'); } catch(e){ msg('clipboard blocked — use Download'); } }
+
+$('modeSelect').onclick=()=>{mode='select';render();};
+$('cancel').onclick=()=>{sel=null;mode='select';render();};
+$('up').onclick=()=>nudge(0,-1); $('left').onclick=()=>nudge(-1,0); $('down').onclick=()=>nudge(0,1); $('right').onclick=()=>nudge(1,0);
+$('addSplat').onclick=()=>{ let p={x:12,y:12}; const occ=new Set(layout.buildings.flatMap(b=>b.cells.map(K)).concat(layout.splats.map(K))); while(occ.has(K(p))) p={x:(p.x+1)%24,y:p.y}; layout.splats.push(p); sel={kind:'splat',index:layout.splats.length-1}; mode='move'; render(); };
+$('del').onclick=()=>{ if(!sel)return; if(sel.kind==='splat') layout.splats=layout.splats.filter((_,i)=>i!==sel.index); sel=null;mode='select';render(); };
+$('copyJson').onclick=()=>copy(JSON.stringify(layout,null,2),'JSON');
+$('copyRust').onclick=()=>copy(toRust(),'Rust');
+$('download').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(layout,null,2)],{type:'application/json'})); a.download='board.json'; a.click(); };
+$('import').onclick=()=>{ try { const p=JSON.parse($('imp').value); if(!Array.isArray(p.buildings)||!Array.isArray(p.splats)) throw new Error('bad shape'); layout=p;sel=null;mode='select';render();msg('Imported'); } catch(e){ msg('Import failed: '+e); } };
+$('reset').onclick=()=>{ layout=structuredClone(DEFAULT);sel=null;mode='select';render(); };
+render();
+</script>
+</body>
+</html>

@@ -447,9 +447,7 @@ function CityGridView({ game, preview, onHover, onClick }: {
         if (isPreview) bg = preview?.ok ? 'rgba(255,255,255,0.75)' : 'rgba(255,80,80,0.75)'
 
         let content = ''
-        if (isSplat && !isClaimed && !isBlob) content = '●'
-        if (isSplat && (isClaimed || isBlob)) content = '○'
-        if (b && !isBlob && !isPreview) content = ''
+        if (isSplat) content = isClaimed || isBlob ? '○' : '●'
 
         return (
           <div key={k}
@@ -459,7 +457,7 @@ function CityGridView({ game, preview, onHover, onClick }: {
             onClick={() => onClick({x,y})}
             title={b ? `${b.name} (${b.category} pts)` + (buildingCovered(game,b.id)?' [COVERED]':'') : isSplat ? 'Splat (bonus 1x1)' : `${x},${y}`}
           >
-            {content && <span className="splat">{content}</span>}
+            {isSplat && <span className={`splat ${isClaimed || isBlob ? 'claimed' : ''}`}>{content}</span>}
           </div>
         )
       })}

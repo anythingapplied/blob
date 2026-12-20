@@ -287,104 +287,83 @@ impl City {
     pub fn canonical() -> Self {
         let mut buildings: Vec<Building> = Vec::new();
         let mut id: u16 = 0;
-        let add_rect = |buildings: &mut Vec<Building>, id: &mut u16, name: &str, category: u32, x0: i16, y0: i16, w: i16, h: i16| {
-            let mut cells = Vec::new();
-            for y in y0..(y0 + h) {
-                for x in x0..(x0 + w) {
-                    cells.push(Point::new(x, y));
-                }
-            }
-            buildings.push(Building { id: *id, name: name.to_string(), category, cells });
-            *id += 1;
-        };
         let add_cells = |buildings: &mut Vec<Building>, id: &mut u16, name: &str, category: u32, cells: Vec<Point>| {
             buildings.push(Building { id: *id, name: name.to_string(), category, cells });
             *id += 1;
         };
 
-        // Cars / taxis (5 pts) - 3x2 missing upper-left block
-        let add_car = |buildings: &mut Vec<Building>, id: &mut u16, x0: i16, y0: i16| {
-            add_cells(buildings, id, "Car", 5, vec![
-                Point::new(x0+1,y0), Point::new(x0+2,y0),
-                Point::new(x0,y0+1), Point::new(x0+1,y0+1), Point::new(x0+2,y0+1),
-            ]);
-        };
-        add_car(&mut buildings, &mut id, 12, 1);  // row2,col13
-        add_car(&mut buildings, &mut id, 2, 4);   // row5,col3
-        add_car(&mut buildings, &mut id, 2, 14);  // row15,col3
-        add_car(&mut buildings, &mut id, 14, 15); // row16,col15
-
-        // Garbage trucks (7 pts) - 3x2
-        add_rect(&mut buildings, &mut id, "Garbage Truck", 7, 1, 1, 3, 2);  // row2,col2
-        add_rect(&mut buildings, &mut id, "Garbage Truck", 7, 20, 1, 3, 2); // row2,col21
-        add_rect(&mut buildings, &mut id, "Garbage Truck", 7, 16, 12, 3, 2); // row13,col17
-        add_rect(&mut buildings, &mut id, "Garbage Truck", 7, 5, 21, 3, 2);  // row22,col6
-
-        // Churches (9 pts) - 3x3 missing upper-left and upper-right
-        let add_church = |buildings: &mut Vec<Building>, id: &mut u16, x0: i16, y0: i16| {
-            add_cells(buildings, id, "Church", 9, vec![
-                Point::new(x0+1,y0),
-                Point::new(x0,y0+1), Point::new(x0+1,y0+1), Point::new(x0+2,y0+1),
-                Point::new(x0,y0+2), Point::new(x0+1,y0+2), Point::new(x0+2,y0+2),
-            ]);
-        };
-        add_church(&mut buildings, &mut id, 16, 1); // row2,col17
-        add_church(&mut buildings, &mut id, 4, 16); // row17,col5
-
-        // Hot dog carts (11 pts) - 3x3 missing upper-left block
-        let add_cart = |buildings: &mut Vec<Building>, id: &mut u16, x0: i16, y0: i16| {
-            add_cells(buildings, id, "Hot Dog Cart", 11, vec![
-                Point::new(x0+1,y0), Point::new(x0+2,y0),
-                Point::new(x0,y0+1), Point::new(x0+1,y0+1), Point::new(x0+2,y0+1),
-                Point::new(x0,y0+2), Point::new(x0+1,y0+2), Point::new(x0+2,y0+2),
-            ]);
-        };
-        add_cart(&mut buildings, &mut id, 10, 5); // row6,col11
-        add_cart(&mut buildings, &mut id, 20, 4); // row5,col21
-        add_cart(&mut buildings, &mut id, 20, 20); // moved up/left to avoid edges
-
-        // Shops (13 pts) - 3x3
-        add_rect(&mut buildings, &mut id, "Shop", 13, 6, 9, 3, 3);  // row10,col7
-        add_rect(&mut buildings, &mut id, "Shop", 13, 19, 15, 3, 3); // moved up to avoid crowding
-        add_rect(&mut buildings, &mut id, "Shop", 13, 10, 20, 3, 3); // moved up to avoid bottom edge
-
-        // L-shaped buildings (15 pts) - 4 rows tall, 2-wide tower plus 2-block right column extension
-        // L1
-        add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
-            Point::new(1,7), Point::new(2,7),
-            Point::new(1,8), Point::new(2,8),
-            Point::new(1,9), Point::new(2,9), Point::new(3,9),
-            Point::new(1,10), Point::new(2,10), Point::new(3,10),
+        add_cells(&mut buildings, &mut id, "Garbage Truck", 7, vec![
+            Point::new(1, 1), Point::new(2, 1), Point::new(3, 1), Point::new(1, 2), Point::new(2, 2), Point::new(3, 2),
         ]);
-        // L2
-        add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
-            Point::new(15,5), Point::new(16,5),
-            Point::new(15,6), Point::new(16,6),
-            Point::new(15,7), Point::new(16,7), Point::new(17,7),
-            Point::new(15,8), Point::new(16,8), Point::new(17,8),
+        add_cells(&mut buildings, &mut id, "Garbage Truck", 7, vec![
+            Point::new(20, 1), Point::new(21, 1), Point::new(22, 1), Point::new(20, 2), Point::new(21, 2), Point::new(22, 2),
         ]);
-        // L3
-        add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
-            Point::new(9,17), Point::new(10,17),
-            Point::new(9,18), Point::new(10,18),
-            Point::new(9,19), Point::new(10,19), Point::new(11,19),
-            Point::new(9,20), Point::new(10,20), Point::new(11,20),
+        add_cells(&mut buildings, &mut id, "Garbage Truck", 7, vec![
+            Point::new(16, 12), Point::new(17, 12), Point::new(18, 12), Point::new(16, 13), Point::new(17, 13), Point::new(18, 13),
         ]);
-
-        // Statue of Liberty (15 pts) - 5-high left column with 4-high right column
+        add_cells(&mut buildings, &mut id, "Garbage Truck", 7, vec![
+            Point::new(5, 21), Point::new(6, 21), Point::new(7, 21), Point::new(5, 22), Point::new(6, 22), Point::new(7, 22),
+        ]);
+        add_cells(&mut buildings, &mut id, "Shop", 13, vec![
+            Point::new(6, 9), Point::new(7, 9), Point::new(8, 9), Point::new(6, 10), Point::new(7, 10), Point::new(8, 10), Point::new(6, 11), Point::new(7, 11), Point::new(8, 11),
+        ]);
+        add_cells(&mut buildings, &mut id, "Shop", 13, vec![
+            Point::new(19, 15), Point::new(20, 15), Point::new(21, 15), Point::new(19, 16), Point::new(20, 16), Point::new(21, 16), Point::new(19, 17), Point::new(20, 17), Point::new(21, 17),
+        ]);
+        add_cells(&mut buildings, &mut id, "Shop", 13, vec![
+            Point::new(8, 18), Point::new(9, 18), Point::new(10, 18), Point::new(8, 19), Point::new(9, 19), Point::new(10, 19), Point::new(8, 20), Point::new(9, 20), Point::new(10, 20),
+        ]);
+        add_cells(&mut buildings, &mut id, "Skyscraper", 18, vec![
+            Point::new(6, 1), Point::new(7, 1), Point::new(6, 2), Point::new(7, 2), Point::new(6, 3), Point::new(7, 3), Point::new(6, 4), Point::new(7, 4), Point::new(6, 5), Point::new(7, 5), Point::new(6, 6), Point::new(7, 6),
+        ]);
+        add_cells(&mut buildings, &mut id, "Skyscraper", 18, vec![
+            Point::new(21, 8), Point::new(22, 8), Point::new(21, 9), Point::new(22, 9), Point::new(21, 10), Point::new(22, 10), Point::new(21, 11), Point::new(22, 11), Point::new(21, 12), Point::new(22, 12), Point::new(21, 13), Point::new(22, 13),
+        ]);
+        add_cells(&mut buildings, &mut id, "Skyscraper", 18, vec![
+            Point::new(1, 17), Point::new(2, 17), Point::new(1, 18), Point::new(2, 18), Point::new(1, 19), Point::new(2, 19), Point::new(1, 20), Point::new(2, 20), Point::new(1, 21), Point::new(2, 21), Point::new(1, 22), Point::new(2, 22),
+        ]);
+        add_cells(&mut buildings, &mut id, "Skyscraper", 18, vec![
+            Point::new(12, 17), Point::new(13, 17), Point::new(12, 18), Point::new(13, 18), Point::new(12, 19), Point::new(13, 19), Point::new(12, 20), Point::new(13, 20), Point::new(12, 21), Point::new(13, 21), Point::new(12, 22), Point::new(13, 22),
+        ]);
+        add_cells(&mut buildings, &mut id, "Car", 5, vec![
+            Point::new(13, 1), Point::new(14, 1), Point::new(12, 2), Point::new(13, 2), Point::new(14, 2),
+        ]);
+        add_cells(&mut buildings, &mut id, "Car", 5, vec![
+            Point::new(3, 4), Point::new(4, 4), Point::new(2, 5), Point::new(3, 5), Point::new(4, 5),
+        ]);
+        add_cells(&mut buildings, &mut id, "Car", 5, vec![
+            Point::new(3, 14), Point::new(4, 14), Point::new(2, 15), Point::new(3, 15), Point::new(4, 15),
+        ]);
+        add_cells(&mut buildings, &mut id, "Car", 5, vec![
+            Point::new(15, 15), Point::new(16, 15), Point::new(14, 16), Point::new(15, 16), Point::new(16, 16),
+        ]);
+        add_cells(&mut buildings, &mut id, "Church", 9, vec![
+            Point::new(17, 1), Point::new(16, 2), Point::new(17, 2), Point::new(18, 2), Point::new(16, 3), Point::new(17, 3), Point::new(18, 3),
+        ]);
+        add_cells(&mut buildings, &mut id, "Church", 9, vec![
+            Point::new(5, 16), Point::new(4, 17), Point::new(5, 17), Point::new(6, 17), Point::new(4, 18), Point::new(5, 18), Point::new(6, 18),
+        ]);
+        add_cells(&mut buildings, &mut id, "Hot Dog Cart", 11, vec![
+            Point::new(11, 5), Point::new(12, 5), Point::new(10, 6), Point::new(11, 6), Point::new(12, 6), Point::new(10, 7), Point::new(11, 7), Point::new(12, 7),
+        ]);
+        add_cells(&mut buildings, &mut id, "Hot Dog Cart", 11, vec![
+            Point::new(21, 4), Point::new(22, 4), Point::new(20, 5), Point::new(21, 5), Point::new(22, 5), Point::new(20, 6), Point::new(21, 6), Point::new(22, 6),
+        ]);
+        add_cells(&mut buildings, &mut id, "Hot Dog Cart", 11, vec![
+            Point::new(21, 20), Point::new(22, 20), Point::new(20, 21), Point::new(21, 21), Point::new(22, 21), Point::new(20, 22), Point::new(21, 22), Point::new(22, 22),
+        ]);
+        add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
+            Point::new(1, 7), Point::new(2, 7), Point::new(1, 8), Point::new(2, 8), Point::new(1, 9), Point::new(2, 9), Point::new(3, 9), Point::new(1, 10), Point::new(2, 10), Point::new(3, 10),
+        ]);
+        add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
+            Point::new(15, 5), Point::new(16, 5), Point::new(15, 6), Point::new(16, 6), Point::new(15, 7), Point::new(16, 7), Point::new(17, 7), Point::new(15, 8), Point::new(16, 8), Point::new(17, 8),
+        ]);
+        add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
+            Point::new(7, 13), Point::new(8, 13), Point::new(7, 14), Point::new(8, 14), Point::new(7, 15), Point::new(8, 15), Point::new(9, 15), Point::new(7, 16), Point::new(8, 16), Point::new(9, 16),
+        ]);
         add_cells(&mut buildings, &mut id, "Statue of Liberty", 15, vec![
-            Point::new(11,9),
-            Point::new(11,10), Point::new(12,10),
-            Point::new(11,11), Point::new(12,11),
-            Point::new(11,12), Point::new(12,12),
-            Point::new(11,13), Point::new(12,13),
+            Point::new(11, 9), Point::new(11, 10), Point::new(12, 10), Point::new(11, 11), Point::new(12, 11), Point::new(11, 12), Point::new(12, 12), Point::new(11, 13), Point::new(12, 13),
         ]);
-
-        // Skyscrapers (18 pts) - 2x6
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 5, 1, 2, 6);  // row2,col6
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 21, 8, 2, 6); // row9,col22
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 1, 17, 2, 6); // moved up 1 to avoid bottom edge
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 15, 17, 2, 6); // moved up 1 to avoid bottom edge
 
         // Splats (bonus blobs) - ~20 from description (approximate; user will compare to image)
         let splats = vec![
@@ -843,5 +822,38 @@ impl GameState {
 impl Default for GameState {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn canonical_city_has_no_overlaps_touches_or_edge_contact() {
+        let city = City::canonical();
+        let mut owned: HashSet<(i16, i16)> = HashSet::new();
+        for b in &city.buildings {
+            for p in &b.cells {
+                // 1-cell margin from edges
+                assert!(p.x >= 1 && p.x < city.width - 1 && p.y >= 1 && p.y < city.height - 1,
+                    "building {} touches edge at {:?}", b.name, p);
+                assert!(owned.insert((p.x, p.y)), "overlap at {:?}", p);
+            }
+        }
+        for (i, a) in city.buildings.iter().enumerate() {
+            let aset: HashSet<(i16, i16)> = a.cells.iter().map(|p| (p.x, p.y)).collect();
+            for b in city.buildings.iter().skip(i + 1) {
+                for p in &b.cells {
+                    for n in p.neighbours() {
+                        assert!(!aset.contains(&(n.x, n.y)),
+                            "{} touches {} at {:?}", a.name, b.name, n);
+                    }
+                }
+            }
+        }
+        assert_eq!(city.buildings.len(), 24);
+        assert_eq!(city.splats.len(), 20);
     }
 }

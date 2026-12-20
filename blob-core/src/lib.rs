@@ -302,11 +302,17 @@ impl City {
             *id += 1;
         };
 
-        // Cars (5 pts) - 3x2
-        add_rect(&mut buildings, &mut id, "Car", 5, 12, 1, 3, 2);  // row2,col13
-        add_rect(&mut buildings, &mut id, "Car", 5, 2, 4, 3, 2);   // row5,col3
-        add_rect(&mut buildings, &mut id, "Car", 5, 2, 14, 3, 2);  // row15,col3
-        add_rect(&mut buildings, &mut id, "Car", 5, 14, 15, 3, 2); // row16,col15
+        // Cars / taxis (5 pts) - 3x2 missing upper-left block
+        let add_car = |buildings: &mut Vec<Building>, id: &mut u16, x0: i16, y0: i16| {
+            add_cells(buildings, id, "Car", 5, vec![
+                Point::new(x0+1,y0), Point::new(x0+2,y0),
+                Point::new(x0,y0+1), Point::new(x0+1,y0+1), Point::new(x0+2,y0+1),
+            ]);
+        };
+        add_car(&mut buildings, &mut id, 12, 1);  // row2,col13
+        add_car(&mut buildings, &mut id, 2, 4);   // row5,col3
+        add_car(&mut buildings, &mut id, 2, 14);  // row15,col3
+        add_car(&mut buildings, &mut id, 14, 15); // row16,col15
 
         // Garbage trucks (7 pts) - 3x2
         add_rect(&mut buildings, &mut id, "Garbage Truck", 7, 1, 1, 3, 2);  // row2,col2
@@ -314,54 +320,71 @@ impl City {
         add_rect(&mut buildings, &mut id, "Garbage Truck", 7, 16, 12, 3, 2); // row13,col17
         add_rect(&mut buildings, &mut id, "Garbage Truck", 7, 5, 21, 3, 2);  // row22,col6
 
-        // Churches (9 pts) - 3x3
-        add_rect(&mut buildings, &mut id, "Church", 9, 16, 1, 3, 3); // row2,col17
-        add_rect(&mut buildings, &mut id, "Church", 9, 4, 16, 3, 3); // row17,col5
+        // Churches (9 pts) - 3x3 missing upper-left and upper-right
+        let add_church = |buildings: &mut Vec<Building>, id: &mut u16, x0: i16, y0: i16| {
+            add_cells(buildings, id, "Church", 9, vec![
+                Point::new(x0+1,y0),
+                Point::new(x0,y0+1), Point::new(x0+1,y0+1), Point::new(x0+2,y0+1),
+                Point::new(x0,y0+2), Point::new(x0+1,y0+2), Point::new(x0+2,y0+2),
+            ]);
+        };
+        add_church(&mut buildings, &mut id, 16, 1); // row2,col17
+        add_church(&mut buildings, &mut id, 4, 16); // row17,col5
 
-        // Hot dog carts (11 pts) - 3x3
-        add_rect(&mut buildings, &mut id, "Hot Dog Cart", 11, 10, 5, 3, 3); // row6,col11
-        add_rect(&mut buildings, &mut id, "Hot Dog Cart", 11, 20, 4, 3, 3); // row5,col21
-        add_rect(&mut buildings, &mut id, "Hot Dog Cart", 11, 21, 21, 3, 3); // row22,col22
+        // Hot dog carts (11 pts) - 3x3 missing upper-left block
+        let add_cart = |buildings: &mut Vec<Building>, id: &mut u16, x0: i16, y0: i16| {
+            add_cells(buildings, id, "Hot Dog Cart", 11, vec![
+                Point::new(x0+1,y0), Point::new(x0+2,y0),
+                Point::new(x0,y0+1), Point::new(x0+1,y0+1), Point::new(x0+2,y0+1),
+                Point::new(x0,y0+2), Point::new(x0+1,y0+2), Point::new(x0+2,y0+2),
+            ]);
+        };
+        add_cart(&mut buildings, &mut id, 10, 5); // row6,col11
+        add_cart(&mut buildings, &mut id, 20, 4); // row5,col21
+        add_cart(&mut buildings, &mut id, 20, 20); // moved up/left to avoid edges
 
         // Shops (13 pts) - 3x3
         add_rect(&mut buildings, &mut id, "Shop", 13, 6, 9, 3, 3);  // row10,col7
-        add_rect(&mut buildings, &mut id, "Shop", 13, 19, 17, 3, 3); // row18,col20
-        add_rect(&mut buildings, &mut id, "Shop", 13, 10, 21, 3, 3); // row22,col11
+        add_rect(&mut buildings, &mut id, "Shop", 13, 19, 15, 3, 3); // moved up to avoid crowding
+        add_rect(&mut buildings, &mut id, "Shop", 13, 10, 20, 3, 3); // moved up to avoid bottom edge
 
-        // L-shaped buildings (15 pts) - 5 cells each
-        // L1: tall section rows 8-11, cols 2-3; extension row 11, col 4
+        // L-shaped buildings (15 pts) - 4 rows tall, 2-wide tower plus 2-block right column extension
+        // L1
         add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
             Point::new(1,7), Point::new(2,7),
             Point::new(1,8), Point::new(2,8),
-            Point::new(1,9), Point::new(2,9),
+            Point::new(1,9), Point::new(2,9), Point::new(3,9),
             Point::new(1,10), Point::new(2,10), Point::new(3,10),
         ]);
-        // L2: tall section rows 6-9, cols 16-17; extension row 9, col 18
+        // L2
         add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
             Point::new(15,5), Point::new(16,5),
             Point::new(15,6), Point::new(16,6),
-            Point::new(15,7), Point::new(16,7),
+            Point::new(15,7), Point::new(16,7), Point::new(17,7),
             Point::new(15,8), Point::new(16,8), Point::new(17,8),
         ]);
-        // L3: tall section rows 18-21, cols 10-11; extension row 21, col 12
+        // L3
         add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
             Point::new(9,17), Point::new(10,17),
             Point::new(9,18), Point::new(10,18),
-            Point::new(9,19), Point::new(10,19),
+            Point::new(9,19), Point::new(10,19), Point::new(11,19),
             Point::new(9,20), Point::new(10,20), Point::new(11,20),
         ]);
 
-        // Statue of Liberty (15 pts) - described as vertical column + upper cell
-        // Description: Row 10,col12; Rows 11-14,col12 => (11,9),(11,10),(11,11),(11,12),(11,13)
+        // Statue of Liberty (15 pts) - 5-high left column with 4-high right column
         add_cells(&mut buildings, &mut id, "Statue of Liberty", 15, vec![
-            Point::new(11,9), Point::new(11,10), Point::new(11,11), Point::new(11,12), Point::new(11,13),
+            Point::new(11,9),
+            Point::new(11,10), Point::new(12,10),
+            Point::new(11,11), Point::new(12,11),
+            Point::new(11,12), Point::new(12,12),
+            Point::new(11,13), Point::new(12,13),
         ]);
 
-        // Skyscrapers (18 pts) - 2x6 top two, 2x5 bottom two per description note
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 5, 1, 2, 6);  // row2,col6, rows2-7
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 21, 8, 2, 6); // row9,col22, rows9-14
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 1, 19, 2, 5); // row20,col2, 5 rows
-        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 15, 19, 2, 5); // row20,col16, 5 rows
+        // Skyscrapers (18 pts) - 2x6
+        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 5, 1, 2, 6);  // row2,col6
+        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 21, 8, 2, 6); // row9,col22
+        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 1, 17, 2, 6); // moved up 1 to avoid bottom edge
+        add_rect(&mut buildings, &mut id, "Skyscraper", 18, 15, 17, 2, 6); // moved up 1 to avoid bottom edge
 
         // Splats (bonus blobs) - ~20 from description (approximate; user will compare to image)
         let splats = vec![

@@ -299,19 +299,19 @@ impl City {
             Point::new(20, 1), Point::new(21, 1), Point::new(22, 1), Point::new(20, 2), Point::new(21, 2), Point::new(22, 2),
         ]);
         add_cells(&mut buildings, &mut id, "Garbage Truck", 7, vec![
-            Point::new(16, 12), Point::new(17, 12), Point::new(18, 12), Point::new(16, 13), Point::new(17, 13), Point::new(18, 13),
+            Point::new(16, 11), Point::new(17, 11), Point::new(18, 11), Point::new(16, 12), Point::new(17, 12), Point::new(18, 12),
         ]);
         add_cells(&mut buildings, &mut id, "Garbage Truck", 7, vec![
-            Point::new(5, 21), Point::new(6, 21), Point::new(7, 21), Point::new(5, 22), Point::new(6, 22), Point::new(7, 22),
+            Point::new(5, 20), Point::new(6, 20), Point::new(7, 20), Point::new(5, 21), Point::new(6, 21), Point::new(7, 21),
         ]);
         add_cells(&mut buildings, &mut id, "Shop", 13, vec![
             Point::new(6, 9), Point::new(7, 9), Point::new(8, 9), Point::new(6, 10), Point::new(7, 10), Point::new(8, 10), Point::new(6, 11), Point::new(7, 11), Point::new(8, 11),
         ]);
         add_cells(&mut buildings, &mut id, "Shop", 13, vec![
-            Point::new(19, 15), Point::new(20, 15), Point::new(21, 15), Point::new(19, 16), Point::new(20, 16), Point::new(21, 16), Point::new(19, 17), Point::new(20, 17), Point::new(21, 17),
+            Point::new(19, 16), Point::new(20, 16), Point::new(21, 16), Point::new(19, 17), Point::new(20, 17), Point::new(21, 17), Point::new(19, 18), Point::new(20, 18), Point::new(21, 18),
         ]);
         add_cells(&mut buildings, &mut id, "Shop", 13, vec![
-            Point::new(8, 18), Point::new(9, 18), Point::new(10, 18), Point::new(8, 19), Point::new(9, 19), Point::new(10, 19), Point::new(8, 20), Point::new(9, 20), Point::new(10, 20),
+            Point::new(10, 20), Point::new(11, 20), Point::new(12, 20), Point::new(10, 21), Point::new(11, 21), Point::new(12, 21), Point::new(10, 22), Point::new(11, 22), Point::new(12, 22),
         ]);
         add_cells(&mut buildings, &mut id, "Skyscraper", 18, vec![
             Point::new(6, 1), Point::new(7, 1), Point::new(6, 2), Point::new(7, 2), Point::new(6, 3), Point::new(7, 3), Point::new(6, 4), Point::new(7, 4), Point::new(6, 5), Point::new(7, 5), Point::new(6, 6), Point::new(7, 6),
@@ -323,31 +323,31 @@ impl City {
             Point::new(1, 17), Point::new(2, 17), Point::new(1, 18), Point::new(2, 18), Point::new(1, 19), Point::new(2, 19), Point::new(1, 20), Point::new(2, 20), Point::new(1, 21), Point::new(2, 21), Point::new(1, 22), Point::new(2, 22),
         ]);
         add_cells(&mut buildings, &mut id, "Skyscraper", 18, vec![
-            Point::new(12, 17), Point::new(13, 17), Point::new(12, 18), Point::new(13, 18), Point::new(12, 19), Point::new(13, 19), Point::new(12, 20), Point::new(13, 20), Point::new(12, 21), Point::new(13, 21), Point::new(12, 22), Point::new(13, 22),
+            Point::new(15, 17), Point::new(16, 17), Point::new(15, 18), Point::new(16, 18), Point::new(15, 19), Point::new(16, 19), Point::new(15, 20), Point::new(16, 20), Point::new(15, 21), Point::new(16, 21), Point::new(15, 22), Point::new(16, 22),
         ]);
         add_cells(&mut buildings, &mut id, "Car", 5, vec![
-            Point::new(13, 1), Point::new(14, 1), Point::new(12, 2), Point::new(13, 2), Point::new(14, 2),
+            Point::new(11, 1), Point::new(12, 1), Point::new(10, 2), Point::new(11, 2), Point::new(12, 2),
         ]);
         add_cells(&mut buildings, &mut id, "Car", 5, vec![
             Point::new(3, 4), Point::new(4, 4), Point::new(2, 5), Point::new(3, 5), Point::new(4, 5),
         ]);
         add_cells(&mut buildings, &mut id, "Car", 5, vec![
-            Point::new(3, 14), Point::new(4, 14), Point::new(2, 15), Point::new(3, 15), Point::new(4, 15),
+            Point::new(2, 12), Point::new(3, 12), Point::new(1, 13), Point::new(2, 13), Point::new(3, 13),
         ]);
         add_cells(&mut buildings, &mut id, "Car", 5, vec![
-            Point::new(15, 15), Point::new(16, 15), Point::new(14, 16), Point::new(15, 16), Point::new(16, 16),
+            Point::new(14, 14), Point::new(15, 14), Point::new(13, 15), Point::new(14, 15), Point::new(15, 15),
         ]);
         add_cells(&mut buildings, &mut id, "Church", 9, vec![
-            Point::new(17, 1), Point::new(16, 2), Point::new(17, 2), Point::new(18, 2), Point::new(16, 3), Point::new(17, 3), Point::new(18, 3),
+            Point::new(16, 1), Point::new(15, 2), Point::new(16, 2), Point::new(17, 2), Point::new(15, 3), Point::new(16, 3), Point::new(17, 3),
         ]);
         add_cells(&mut buildings, &mut id, "Church", 9, vec![
-            Point::new(5, 16), Point::new(4, 17), Point::new(5, 17), Point::new(6, 17), Point::new(4, 18), Point::new(5, 18), Point::new(6, 18),
+            Point::new(5, 14), Point::new(4, 15), Point::new(5, 15), Point::new(6, 15), Point::new(4, 16), Point::new(5, 16), Point::new(6, 16),
         ]);
         add_cells(&mut buildings, &mut id, "Hot Dog Cart", 11, vec![
             Point::new(11, 5), Point::new(12, 5), Point::new(10, 6), Point::new(11, 6), Point::new(12, 6), Point::new(10, 7), Point::new(11, 7), Point::new(12, 7),
         ]);
         add_cells(&mut buildings, &mut id, "Hot Dog Cart", 11, vec![
-            Point::new(21, 4), Point::new(22, 4), Point::new(20, 5), Point::new(21, 5), Point::new(22, 5), Point::new(20, 6), Point::new(21, 6), Point::new(22, 6),
+            Point::new(20, 4), Point::new(21, 4), Point::new(19, 5), Point::new(20, 5), Point::new(21, 5), Point::new(19, 6), Point::new(20, 6), Point::new(21, 6),
         ]);
         add_cells(&mut buildings, &mut id, "Hot Dog Cart", 11, vec![
             Point::new(21, 20), Point::new(22, 20), Point::new(20, 21), Point::new(21, 21), Point::new(22, 21), Point::new(20, 22), Point::new(21, 22), Point::new(22, 22),
@@ -359,34 +359,14 @@ impl City {
             Point::new(15, 5), Point::new(16, 5), Point::new(15, 6), Point::new(16, 6), Point::new(15, 7), Point::new(16, 7), Point::new(17, 7), Point::new(15, 8), Point::new(16, 8), Point::new(17, 8),
         ]);
         add_cells(&mut buildings, &mut id, "L-Building", 15, vec![
-            Point::new(7, 13), Point::new(8, 13), Point::new(7, 14), Point::new(8, 14), Point::new(7, 15), Point::new(8, 15), Point::new(9, 15), Point::new(7, 16), Point::new(8, 16), Point::new(9, 16),
+            Point::new(9, 15), Point::new(10, 15), Point::new(9, 16), Point::new(10, 16), Point::new(9, 17), Point::new(10, 17), Point::new(11, 17), Point::new(9, 18), Point::new(10, 18), Point::new(11, 18),
         ]);
         add_cells(&mut buildings, &mut id, "Statue of Liberty", 15, vec![
             Point::new(11, 9), Point::new(11, 10), Point::new(12, 10), Point::new(11, 11), Point::new(12, 11), Point::new(11, 12), Point::new(12, 12), Point::new(11, 13), Point::new(12, 13),
         ]);
 
-        // Splats (bonus blobs) - ~20 from description (approximate; user will compare to image)
         let splats = vec![
-            Point::new(4,0),  // row1,col5
-            Point::new(14,0), // row1,col15
-            Point::new(23,0), // row1,col24
-            Point::new(0,4),  // row5,col1
-            Point::new(9,4),  // row5,col10
-            Point::new(22,5), // row6,col23
-            Point::new(4,7),  // row8,col5
-            Point::new(13,7), // row8,col14
-            Point::new(18,9), // row10,col19
-            Point::new(8,11), // row12,col9
-            Point::new(14,12),// row13,col15
-            Point::new(1,15), // row16,col2
-            Point::new(18,15),// row16,col19
-            Point::new(23,15),// row16,col24
-            Point::new(6,18), // row19,col7
-            Point::new(18,20),// row21,col19
-            Point::new(0,22), // row23,col1
-            Point::new(4,23), // row24,col5
-            Point::new(14,23),// row24,col15
-            Point::new(22,23),// row24,col23
+            Point::new(4, 0), Point::new(14, 0), Point::new(23, 0), Point::new(0, 4), Point::new(9, 4), Point::new(22, 5), Point::new(4, 7), Point::new(13, 7), Point::new(19, 9), Point::new(8, 13), Point::new(14, 12), Point::new(1, 15), Point::new(18, 15), Point::new(23, 15), Point::new(6, 18), Point::new(18, 20), Point::new(0, 21), Point::new(4, 23), Point::new(14, 23), Point::new(22, 23), Point::new(13, 18),
         ];
 
         Self { width: CITY_W, height: CITY_H, buildings, splats }
@@ -854,6 +834,6 @@ mod layout_tests {
             }
         }
         assert_eq!(city.buildings.len(), 24);
-        assert_eq!(city.splats.len(), 20);
+        assert_eq!(city.splats.len(), 21);
     }
 }

@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, VecDeque};
 
 /// Bump whenever rules or the deterministic RNG algorithm change.
-pub const RULES_VERSION: u32 = 2;
+pub const RULES_VERSION: u32 = 3;
 
 pub const ROUNDS: usize = 16;
 pub const DEF_W: i16 = 21;
@@ -95,7 +95,7 @@ fn contains(points: &[(Point, u8)], p: Point) -> bool {
 }
 
 fn contains_point(points: &[Point], p: Point) -> bool {
-    points.iter().any(|c| *c == p)
+    points.contains(&p)
 }
 
 /// Fixed legend shapes used to GROW definitions (no rotation/flip).
@@ -155,16 +155,16 @@ pub fn starting_definitions() -> Vec<(Point, u8)> {
     for p in [Point::new(17, 2), Point::new(18, 2), Point::new(16, 3), Point::new(17, 3)] {
         cells.push((p, 3));
     }
-    // Die 4 (bottom-left, 2x2): Rows 10-11, cols 3-4
-    for p in [Point::new(2, 9), Point::new(3, 9), Point::new(2, 10), Point::new(3, 10)] {
+    // Die 4 (bottom-left, 2x2): Rows 11-12, cols 3-4
+    for p in [Point::new(2, 10), Point::new(3, 10), Point::new(2, 11), Point::new(3, 11)] {
         cells.push((p, 4));
     }
-    // Die 5 (bottom-middle): Row 10,col 10; Row 11,cols 10,11,12
-    for p in [Point::new(9, 9), Point::new(9, 10), Point::new(10, 10), Point::new(11, 10)] {
+    // Die 5 (bottom-middle): Row 11,col 10; Row 12,cols 10,11,12
+    for p in [Point::new(9, 10), Point::new(9, 11), Point::new(10, 11), Point::new(11, 11)] {
         cells.push((p, 5));
     }
-    // Die 6 (bottom-right, L-like): Row 9,col 19; Row 10,col 19; Row 11,cols 18,19
-    for p in [Point::new(18, 8), Point::new(18, 9), Point::new(17, 10), Point::new(18, 10)] {
+    // Die 6 (bottom-right, L-like): Row 10,col 19; Row 11,col 19; Row 12,cols 18,19
+    for p in [Point::new(18, 9), Point::new(18, 10), Point::new(17, 11), Point::new(18, 11)] {
         cells.push((p, 6));
     }
     cells
@@ -432,7 +432,7 @@ impl GameState {
             pending_bonus: 0,
             round_log: Vec::new(),
             finished: false,
-            score: 0,
+            score: 4,
             seed,
             rng,
         }
@@ -503,7 +503,7 @@ impl GameState {
             .defs
             .shape_for_die(target_die)
             .into_iter()
-            .map(|p| key(p))
+            .map(key)
             .collect();
         if target.is_empty() {
             return Err("Target definition not found".into());
@@ -809,6 +809,31 @@ impl Default for GameState {
 mod layout_tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn printed_sheet_matches_playable_boards() {
+        let sheet: serde_json::Value = serde_json::from_str(include_str!("../../board.json")).unwrap();
+        let city = City::canonical();
+        assert_eq!(sheet["splats"], serde_json::json!(city.splats));
+        assert_eq!(sheet["buildings"].as_array().unwrap().len(), city.buildings.len());
+        for (expected, building) in sheet["buildings"].as_array().unwrap().iter().zip(city.buildings) {
+            assert_eq!(expected["cells"], serde_json::json!(building.cells));
+            assert_eq!(expected["category"], building.category);
+            assert_eq!(expected["name"], building.name);
+        }
+        // Zero-based rows sampled from the printed 21 by 14 grid.
+        let mut rows = [[b'.'; 21]; 14];
+        for (p, die) in starting_definitions() {
+            rows[p.y as usize][p.x as usize] = b'0' + die;
+        }
+        let mut expected = [*b"....................."; 14];
+        expected[2] = *b"...1.....22......33..";
+        expected[3] = *b"..111.....22....33...";
+        expected[9] = *b"..................6..";
+        expected[10] = *b"..44.....5........6..";
+        expected[11] = *b"..44.....555.....66..";
+        assert_eq!(rows, expected);
+    }
 
     #[test]
     fn canonical_city_has_no_overlaps_touches_or_edge_contact() {

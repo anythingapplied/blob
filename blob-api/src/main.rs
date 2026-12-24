@@ -7,20 +7,19 @@
 
 use axum::{
     Json, Router,
-    extract::{Path, Query, State, WebSocketUpgrade, ws::{Message, WebSocket}},
+    extract::{
+        Path, Query, State, WebSocketUpgrade,
+        ws::{Message, WebSocket},
+    },
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use blob_core::GameState;
+use blob_core::{GameState, Phase};
 use futures::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, sqlite::SqlitePoolOptions};
-use std::{
-    collections::HashMap,
-    net::SocketAddr,
-    sync::Arc,
-};
+use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use tracing::{info, warn};
 use uuid::Uuid;
@@ -40,6 +39,12 @@ struct Player {
     name: String,
     connected: bool,
     state: GameState,
+    #[serde(default)]
+    draft: Vec<GameState>,
+    #[serde(default)]
+    redo: Vec<GameState>,
+    #[serde(skip)]
+    connections: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,6 +54,8 @@ struct Room {
     host: String,
     players: Vec<Player>,
     spectators: usize,
+    #[serde(default)]
+    live_scores: bool,
     max_players: usize,
 }
 
@@ -58,8 +65,11 @@ impl Room {
         let host = Player {
             token: host_token.clone(),
             name: host_name,
-            connected: true,
+            connected: false,
             state: GameState::new_with_seed(seed),
+            draft: vec![],
+            redo: vec![],
+            connections: 0,
         };
         Self {
             id,
@@ -67,6 +77,7 @@ impl Room {
             host: host_token,
             players: vec![host],
             spectators: 0,
+            live_scores: false,
             max_players: 16,
         }
     }
@@ -77,19 +88,15 @@ impl Room {
 
     fn ensure_player(&mut self, name: String) -> String {
         let seed = self.seed;
-        if let Some(i) = self.players.iter().position(|p| !p.connected) {
-            let p = &mut self.players[i];
-            p.connected = true;
-            p.name = name;
-            p.state = GameState::new_with_seed(seed);
-            return p.token.clone();
-        }
         let token = Uuid::new_v4().to_string();
         self.players.push(Player {
             token: token.clone(),
             name,
-            connected: true,
+            connected: false,
             state: GameState::new_with_seed(seed),
+            draft: vec![],
+            redo: vec![],
+            connections: 0,
         });
         token
     }
@@ -98,15 +105,15 @@ impl Room {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 enum ClientMsg {
-    SetName { name: String },
-    Roll,
     Choose { place_die: u8, grow_die: u8 },
-    SwitchChoice,
     PlaceCity { x: i16, y: i16 },
     GrowDef { x: i16, y: i16 },
-    SkipCity,
     PlaceBonus { x: i16, y: i16 },
-    NewGame,
+    Undo,
+    Redo,
+    Reset,
+    Finalize { round: usize },
+    Scores { live: bool },
     Ping,
 }
 
@@ -122,7 +129,9 @@ enum ServerMsg {
 struct PlayerView {
     name: String,
     connected: bool,
-    score: u32,
+    score: Option<u32>,
+    blob: Vec<blob_core::Point>,
+    defs: blob_core::DefGrid,
     finished: bool,
     round: usize,
     is_you: bool,
@@ -131,10 +140,14 @@ struct PlayerView {
 #[derive(Debug, Clone, Serialize)]
 struct RoomView {
     id: String,
-    you: PlayerView,
+    live_scores: bool,
+    can_undo: bool,
+    can_redo: bool,
+    ready: bool,
+    base: serde_json::Value,
     players: Vec<PlayerView>,
-    seed_fingerprint: String,
-    game: GameState,
+
+    game: serde_json::Value,
     spectators: usize,
     is_host: bool,
 }
@@ -143,10 +156,13 @@ struct RoomView {
 struct CreateBody {
     name: Option<String>,
     seed: Option<u64>,
+    #[serde(default)]
+    live_scores: bool,
 }
 
 #[derive(Debug, Deserialize)]
 struct JoinQuery {
+    token: Option<String>,
     name: Option<String>,
 }
 
@@ -184,6 +200,19 @@ async fn main() {
     .execute(&db)
     .await
     .expect("create rooms table");
+
+    sqlx::query(
+        "CREATE VIEW IF NOT EXISTS game_history AS
+         SELECT rooms.id AS game_id, rooms.created_at, rooms.updated_at,
+                player.key AS seat, player.value ->> '$.name' AS name,
+                player.value ->> '$.state.round' AS rounds_completed,
+                player.value ->> '$.state.finished' AS finished,
+                player.value ->> '$.state.score' AS score
+         FROM rooms, json_each(rooms.state_json, '$.players') AS player",
+    )
+    .execute(&db)
+    .await
+    .expect("create game history view");
 
     let state = AppState {
         db,
@@ -227,7 +256,11 @@ async fn load_rooms(state: &AppState) {
     for row in rows {
         let json: String = row.get("state_json");
         match serde_json::from_str::<Room>(&json) {
-            Ok(room) => {
+            Ok(mut room) => {
+                room.spectators = 0;
+                for p in &mut room.players {
+                    p.connected = false;
+                }
                 rooms.insert(room.id.clone(), Arc::new(Mutex::new(room)));
             }
             Err(e) => warn!("skipping unparseable room: {e}"),
@@ -236,14 +269,8 @@ async fn load_rooms(state: &AppState) {
     info!("loaded {} rooms", rooms.len());
 }
 
-async fn persist_room(state: &AppState, room: &Room) {
-    let json = match serde_json::to_string(room) {
-        Ok(j) => j,
-        Err(e) => {
-            warn!("failed to serialize room: {e}");
-            return;
-        }
-    };
+async fn persist_room(state: &AppState, room: &Room) -> Result<(), String> {
+    let json = serde_json::to_string(room).map_err(|e| e.to_string())?;
     if let Err(e) = sqlx::query(
         "INSERT INTO rooms (id, state_json, updated_at) VALUES (?, ?, datetime('now'))
          ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json,
@@ -255,24 +282,36 @@ async fn persist_room(state: &AppState, room: &Room) {
     .await
     {
         warn!("failed to persist room: {e}");
+        return Err("Save failed. Please retry.".into());
     }
+    Ok(())
 }
 
 async fn create_room(
     State(s): State<AppState>,
     Json(body): Json<CreateBody>,
-) -> Json<serde_json::Value> {
+) -> Result<Json<serde_json::Value>, StatusCode> {
     let id = Uuid::new_v4().to_string();
     let seed = body.seed.unwrap_or_else(|| {
         let bytes: [u8; 8] = rand::random();
         u64::from_le_bytes(bytes)
     });
-    let name = body.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Blob".into());
-    let room = Room::new(id.clone(), seed, name);
-    s.rooms.write().await.insert(id.clone(), Arc::new(Mutex::new(room.clone())));
-    persist_room(&s, &room).await;
+    let name = body
+        .name
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "Blob".into());
+    let mut room = Room::new(id.clone(), seed, name);
+    room.live_scores = body.live_scores;
+    persist_room(&s, &room)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    s.rooms
+        .write()
+        .await
+        .insert(id.clone(), Arc::new(Mutex::new(room.clone())));
+
     let token = room.host.clone();
-    Json(serde_json::json!({ "id": id, "token": token }))
+    Ok(Json(serde_json::json!({ "id": id, "token": token })))
 }
 
 async fn room_info(
@@ -304,7 +343,9 @@ async fn leaderboard(
     for room in rooms.values() {
         let room = room.lock().await;
         for p in &room.players {
-            if p.state.finished {
+            if p.state.finished
+                && (room.live_scores || room.players.iter().all(|p| p.state.finished))
+            {
                 entries.push(serde_json::json!({
                     "name": p.name,
                     "score": p.state.score,
@@ -328,23 +369,42 @@ async fn ws_handler(
     if !exists {
         return (StatusCode::NOT_FOUND, "room not found").into_response();
     }
-    ws.on_upgrade(move |socket| handle_socket(socket, s, id, q.name))
+    ws.on_upgrade(move |socket| handle_socket(socket, s, id, q.name, q.token))
         .into_response()
 }
 
-async fn handle_socket(socket: WebSocket, s: AppState, id: String, name: Option<String>) {
+async fn handle_socket(
+    socket: WebSocket,
+    s: AppState,
+    id: String,
+    name: Option<String>,
+    resume: Option<String>,
+) {
     // Join or spectate.
     let (token, is_spectator) = {
         let rooms = s.rooms.read().await;
         let room = rooms.get(&id).unwrap();
         let mut room = room.lock().await;
-        if room.players.iter().filter(|p| p.connected).count() < room.max_players {
-            let name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Blob".into());
-            let token = room.ensure_player(name);
-            let room_clone = room.clone();
-            drop(room);
-            drop(rooms);
-            persist_room(&s, &room_clone).await;
+        if let Some(p) = room
+            .players
+            .iter_mut()
+            .find(|p| Some(&p.token) == resume.as_ref())
+        {
+            p.connections += 1;
+            p.connected = true;
+            (p.token.clone(), false)
+        } else if room.players.len() < room.max_players {
+            let token = room.ensure_player(
+                name.filter(|n| !n.trim().is_empty())
+                    .unwrap_or_else(|| "Blob".into()),
+            );
+            let p = room.players.last_mut().unwrap();
+            p.connections = 1;
+            p.connected = true;
+            if persist_room(&s, &room).await.is_err() {
+                room.players.pop();
+                return;
+            }
             (token, false)
         } else {
             room.spectators += 1;
@@ -364,6 +424,7 @@ async fn handle_socket(socket: WebSocket, s: AppState, id: String, name: Option<
             .or_insert_with(|| broadcast::channel::<()>(32).0);
         entry.clone()
     };
+    let _ = bcast.send(());
     let mut bcast_rx = bcast.subscribe();
 
     // Send the initial snapshot.
@@ -427,15 +488,12 @@ async fn handle_socket(socket: WebSocket, s: AppState, id: String, name: Option<
             let mut room = room.lock().await;
             if !is_spectator {
                 if let Some(p) = room.players.iter_mut().find(|p| p.token == token) {
-                    p.connected = false;
+                    p.connections = p.connections.saturating_sub(1);
+                    p.connected = p.connections > 0;
                 }
             } else {
                 room.spectators = room.spectators.saturating_sub(1);
             }
-            let snapshot_room = room.clone();
-            drop(room);
-            drop(rooms);
-            persist_room(&s, &snapshot_room).await;
         }
     }
     let _ = bcast.send(());
@@ -452,49 +510,56 @@ async fn snapshot(
     let rooms = s.rooms.read().await;
     let room = rooms.get(id).ok_or("Room not found")?;
     let room = room.lock().await;
-    let you_token = if is_spectator {
-        ""
-    } else {
-        token
-    };
+    let you_token = if is_spectator { "" } else { token };
     let you = room
         .player(you_token)
         .or_else(|| room.players.first())
         .ok_or("No player")?;
-    let fingerprint = format!("{:016x}", {
-        // A one-way fingerprint of the seed; the seed itself never reaches clients.
-        use sha2::{Digest, Sha256};
-        let mut h = Sha256::new();
-        h.update(room.seed.to_le_bytes());
-        let bytes = h.finalize();
-        u64::from_le_bytes(bytes[..8].try_into().unwrap())
-    });
+    let show = room.live_scores || room.players.iter().all(|p| p.state.finished);
+    let view = |g: &GameState| {
+        let mut public = g.clone();
+        if public.phase == Phase::Rolling && g.round == you.state.round && !is_spectator {
+            public.roll().unwrap();
+        }
+        let mut v = serde_json::to_value(public).unwrap();
+        let obj = v.as_object_mut().unwrap();
+        for k in ["seed", "rng", "rolls"] {
+            obj.remove(k);
+        }
+        if is_spectator && !show {
+            obj.remove("score");
+        }
+        v
+    };
+    let game = you
+        .draft
+        .last()
+        .filter(|_| !is_spectator)
+        .unwrap_or(&you.state);
     Ok(ServerMsg::Snapshot {
         you: you_token.to_string(),
         room: RoomView {
             id: room.id.clone(),
-            you: PlayerView {
-                name: you.name.clone(),
-                connected: you.connected,
-                score: you.state.score,
-                finished: you.state.finished,
-                round: you.state.round,
-                is_you: true,
-            },
+            live_scores: room.live_scores,
+            can_undo: !you.draft.is_empty(),
+            can_redo: !you.redo.is_empty(),
+            ready: game.round > you.state.round,
+            base: view(&you.state),
             players: room
                 .players
                 .iter()
                 .map(|p| PlayerView {
                     name: p.name.clone(),
                     connected: p.connected,
-                    score: p.state.score,
+                    score: (show || p.token == you_token).then(|| p.state.compute_score()),
+                    blob: p.state.blob.clone(),
+                    defs: p.state.defs.clone(),
                     finished: p.state.finished,
                     round: p.state.round,
                     is_you: p.token == you_token,
                 })
                 .collect(),
-            seed_fingerprint: fingerprint,
-            game: you.state.clone(),
+            game: view(game),
             spectators: room.spectators,
             is_host: room.host == token,
         },
@@ -514,45 +579,157 @@ async fn apply(
     let rooms = s.rooms.read().await;
     let room = rooms.get(id).ok_or("Room not found")?;
     let mut room = room.lock().await;
-    let player = room
-        .players
-        .iter_mut()
-        .find(|p| p.token == token)
-        .ok_or("Not a player")?;
-    let g = &mut player.state;
-    match cmd {
-        ClientMsg::SetName { name } => {
-            let n = name.trim();
-            if n.is_empty() || n.len() > 24 {
-                return Err("Name must be 1-24 characters".into());
-            }
-            player.name = n.to_string();
+
+    let mut next = room.clone();
+    if let ClientMsg::Scores { live } = cmd {
+        if token != next.host {
+            return Err("Only the host can change scores".into());
         }
-        ClientMsg::Roll => { g.roll()?; }
-        ClientMsg::Choose { place_die, grow_die } => g.choose(place_die, grow_die)?,
-        ClientMsg::SwitchChoice => g.switch_choice()?,
-        ClientMsg::PlaceCity { x, y } => g.place_city(x, y)?,
-        ClientMsg::GrowDef { x, y } => g.grow_def(x, y)?,
-        ClientMsg::SkipCity => g.skip_city_placement()?,
-        ClientMsg::PlaceBonus { x, y } => g.place_bonus(x, y)?,
-        ClientMsg::NewGame => {
-            if room.host != token {
-                return Err("Only the host can start a new game".into());
-            }
-            let seed = {
-                let bytes: [u8; 8] = rand::random();
-                u64::from_le_bytes(bytes)
-            };
-            room.seed = seed;
-            for p in &mut room.players {
-                p.state = GameState::new_with_seed(seed);
-            }
-        }
-        ClientMsg::Ping => {}
+        next.live_scores = live;
+    } else {
+        let player = next
+            .players
+            .iter_mut()
+            .find(|p| p.token == token)
+            .ok_or("Not a player")?;
+        player.act(cmd)?;
     }
-    let snapshot_room = room.clone();
-    drop(room);
-    drop(rooms);
-    persist_room(s, &snapshot_room).await;
+    persist_room(s, &next).await?;
+    *room = next;
     Ok(())
+}
+
+impl Player {
+    fn act(&mut self, cmd: ClientMsg) -> Result<(), String> {
+        let mut g = self.draft.last().unwrap_or(&self.state).clone();
+        match cmd {
+            ClientMsg::Undo => {
+                self.redo.push(self.draft.pop().ok_or("Nothing to undo")?);
+                return Ok(());
+            }
+            ClientMsg::Redo => {
+                self.draft.push(self.redo.pop().ok_or("Nothing to redo")?);
+                return Ok(());
+            }
+            ClientMsg::Reset => {
+                self.redo.extend(self.draft.drain(..).rev());
+                return Ok(());
+            }
+            ClientMsg::Finalize { round } => {
+                if round != self.state.round || g.round != round + 1 {
+                    return Err("Complete this turn first".into());
+                }
+                self.state = g;
+                self.draft.clear();
+                self.redo.clear();
+                return Ok(());
+            }
+            ClientMsg::Choose {
+                place_die,
+                grow_die,
+            } => {
+                g = self.state.clone();
+                if g.phase == Phase::Rolling {
+                    g.roll()?;
+                }
+                g.choose(place_die, grow_die)?;
+            }
+            ClientMsg::PlaceCity { x, y } => g.place_city(x, y)?,
+            ClientMsg::GrowDef { x, y } => g.grow_def(x, y)?,
+            ClientMsg::PlaceBonus { x, y } => g.place_bonus(x, y)?,
+            _ => return Err("Unknown action".into()),
+        }
+        // Preserve the previous placement when switching dice, with bounded history.
+        if self.draft.len() >= 64 {
+            self.draft.remove(0);
+        }
+        self.redo.clear();
+        self.draft.push(g);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draft_survives_reload_and_only_finalize_advances() {
+        let mut room = Room::new("test".into(), 42, "Player".into());
+        let p = &mut room.players[0];
+        p.state.rolls[0] = blob_core::Roll { die_a: 1, die_b: 2 };
+        p.act(ClientMsg::Choose {
+            place_die: 2,
+            grow_die: 1,
+        })
+        .unwrap();
+        p.act(ClientMsg::PlaceCity { x: 10, y: 10 }).unwrap();
+        p.act(ClientMsg::Choose {
+            place_die: 1,
+            grow_die: 2,
+        })
+        .unwrap();
+        assert!(p.draft.last().unwrap().blob.is_empty());
+        p.act(ClientMsg::PlaceCity { x: 3, y: 0 }).unwrap();
+        p.act(ClientMsg::GrowDef { x: 1, y: 2 }).unwrap();
+        assert!(p.act(ClientMsg::Finalize { round: 0 }).is_err());
+        p.act(ClientMsg::PlaceBonus { x: 5, y: 0 }).unwrap();
+        assert!(p.state.blob.is_empty());
+        let mut p: Player = serde_json::from_str(&serde_json::to_string(p).unwrap()).unwrap();
+        p.act(ClientMsg::Undo).unwrap();
+        assert_eq!(p.draft.last().unwrap().pending_bonus, 1);
+        p.act(ClientMsg::Reset).unwrap();
+        assert!(p.draft.is_empty());
+        for _ in 0..6 {
+            p.act(ClientMsg::Redo).unwrap();
+        }
+        p.act(ClientMsg::Finalize { round: 0 }).unwrap();
+        assert_eq!(p.state.round, 1);
+        assert_eq!(p.state.blob.len(), 5);
+        assert!(p.act(ClientMsg::Undo).is_err());
+        assert!(p.act(ClientMsg::Finalize { round: 0 }).is_err());
+    }
+
+    #[tokio::test]
+    async fn reconnect_preserves_seats_and_private_scores() {
+        let db = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::query("CREATE TABLE rooms (id TEXT PRIMARY KEY, state_json TEXT, updated_at TEXT)")
+            .execute(&db)
+            .await
+            .unwrap();
+        let s = AppState {
+            db,
+            rooms: Default::default(),
+            conns: Default::default(),
+        };
+        let mut room = Room::new("a".into(), 1, "Host".into());
+        let host = room.host.clone();
+        let guest = room.ensure_player("Guest".into());
+        persist_room(&s, &room).await.unwrap();
+        load_rooms(&s).await;
+        let ServerMsg::Snapshot { room, .. } = snapshot(&s, "a", &guest, false).await.unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(room.players.len(), 2);
+        assert_eq!(room.players[0].score, None);
+        assert!(room.game.get("rolls").is_none());
+        assert!(
+            apply(&s, "a", &guest, false, ClientMsg::Scores { live: true })
+                .await
+                .is_err()
+        );
+        apply(&s, "a", &host, false, ClientMsg::Scores { live: true })
+            .await
+            .unwrap();
+        let ServerMsg::Snapshot { room, .. } = snapshot(&s, "a", &guest, false).await.unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(room.players[0].score, Some(4));
+    }
 }

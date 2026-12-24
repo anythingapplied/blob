@@ -1,10 +1,10 @@
-import type { RoomView, ServerMsg } from './types'
+import type { RoomView, ServerMsg } from "./types";
 
-export type Send = (msg: Record<string, unknown>) => void
+export type Send = (msg: Record<string, unknown>) => void;
 
 export interface Connection {
-  send: Send
-  close: () => void
+  send: Send;
+  close: () => void;
 }
 
 /** Connect to a room's WebSocket. `onSnapshot` gets every authoritative view. */
@@ -15,51 +15,64 @@ export function connect(
   onError: (message: string) => void,
   onStatus: (connected: boolean) => void,
 ): Connection {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const qs = name ? `?name=${encodeURIComponent(name)}` : ''
-  const ws = new WebSocket(`${proto}//${location.host}/api/rooms/${encodeURIComponent(id)}/ws${qs}`)
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const qs =
+    "?" +
+    new URLSearchParams({
+      name: name ?? "",
+      token: localStorage.getItem("seat-" + id) ?? "",
+    });
+  const ws = new WebSocket(
+    `${proto}//${location.host}/api/rooms/${encodeURIComponent(id)}/ws${qs}`,
+  );
 
-  ws.onopen = () => onStatus(true)
-  ws.onclose = () => onStatus(false)
-  ws.onerror = () => onStatus(false)
+  ws.onopen = () => onStatus(true);
+  ws.onclose = () => onStatus(false);
+  ws.onerror = () => onStatus(false);
   ws.onmessage = (event) => {
-    let msg: ServerMsg
+    let msg: ServerMsg;
     try {
-      msg = JSON.parse(event.data as string) as ServerMsg
+      msg = JSON.parse(event.data as string) as ServerMsg;
     } catch {
-      return
+      return;
     }
-    if (msg.t === 'snapshot') onSnapshot(msg.room, msg.you)
-    else if (msg.t === 'error') onError(msg.message)
-  }
+    if (msg.t === "snapshot") onSnapshot(msg.room, msg.you);
+    else if (msg.t === "error") onError(msg.message);
+  };
 
   const ping = window.setInterval(() => {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'ping' }))
-  }, 30_000)
+    if (ws.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ t: "ping" }));
+  }, 30_000);
 
   return {
     send: (m) => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
     },
     close: () => {
-      window.clearInterval(ping)
-      ws.close()
+      window.clearInterval(ping);
+      ws.close();
     },
-  }
+  };
 }
 
-export async function createRoom(name: string, seed?: number): Promise<{ id: string; token: string }> {
-  const res = await fetch('/api/rooms', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, seed }),
-  })
-  if (!res.ok) throw new Error(`Could not create room: ${res.status}`)
-  return res.json() as Promise<{ id: string; token: string }>
+export async function createRoom(
+  name: string,
+  live_scores: boolean,
+): Promise<{ id: string; token: string }> {
+  const res = await fetch("/api/rooms", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, live_scores }),
+  });
+  if (!res.ok) throw new Error(`Could not create room: ${res.status}`);
+  return res.json() as Promise<{ id: string; token: string }>;
 }
 
-export async function leaderboard(): Promise<{ name: string; score: number }[]> {
-  const res = await fetch('/api/leaderboard')
-  if (!res.ok) return []
-  return res.json() as Promise<{ name: string; score: number }[]>
+export async function leaderboard(): Promise<
+  { name: string; score: number }[]
+> {
+  const res = await fetch("/api/leaderboard");
+  if (!res.ok) return [];
+  return res.json() as Promise<{ name: string; score: number }[]>;
 }

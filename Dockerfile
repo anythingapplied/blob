@@ -5,6 +5,7 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+COPY The_Blob_that_ate_the_city_Final.png /app/
 RUN npm run build
 
 FROM rust:bookworm AS backend

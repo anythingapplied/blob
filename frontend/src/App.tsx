@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { connect, createRoom, leaderboard, type Connection } from './api'
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { GameState, Point, RoomView } from "./types";
+import {
+  connect,
+  createRoom,
+  leaderboard,
+  type Connection,
+  type Send,
+} from "./api";
 import {
   buildingCovered,
   canGrowDef,
@@ -9,458 +16,688 @@ import {
   legendShape,
   normalize,
   translate,
-} from './gameLogic'
-import { DIE_COLORS, type GameState, type Point, type RoomView } from './types'
-import './index.css'
+} from "./gameLogic";
+import sheet from "../../The_Blob_that_ate_the_city_Final.png";
+import "./index.css";
 
-const key = (p: Point) => `${p.x},${p.y}`
-
-function loadName(): string { return localStorage.getItem('blob-name') ?? '' }
-function saveName(n: string) { localStorage.setItem('blob-name', n) }
-
-type Screen = 'home' | 'game'
-
-export default function App() {
-  const [screen, setScreen] = useState<Screen>('home')
-  const [name, setName] = useState(loadName)
-  const [joinId, setJoinId] = useState('')
-  const [room, setRoom] = useState<RoomView | null>(null)
-  const [, setYou] = useState('')
-  const [error, setError] = useState('')
-  const [connected, setConnected] = useState(false)
-  const [leaders, setLeaders] = useState<{ name: string; score: number }[]>([])
-  const [hoverCity, setHoverCity] = useState<Point | null>(null)
-  const [hoverDef, setHoverDef] = useState<Point | null>(null)
-  const conn = useRef<Connection | null>(null)
-
-  const openRoom = useCallback((id: string, playerName: string) => {
-    conn.current?.close()
-    conn.current = connect(
-      id,
-      playerName || null,
-      (view, token) => { setRoom(view); setYou(token); setError('') },
-      (msg) => setError(msg),
-      setConnected,
-    )
-    setScreen('game')
-  }, [])
-
-  useEffect(() => { leaderboard().then(setLeaders).catch(() => {}) }, [screen])
-  useEffect(() => () => conn.current?.close(), [])
+const invite = new URLSearchParams(location.search).get("r");
+const colors = [
+  "",
+  "#d95b42",
+  "#9560c0",
+  "#2466ac",
+  "#bc7400",
+  "#21826d",
+  "#bd4676",
+];
+const origin = { x: 0, y: 0 };
+function Brand() {
+  return (
+    <a className="brand" href="/">
+      <svg viewBox="30 10 470 380">
+        <image href={sheet} width="2329" height="3237" />
+      </svg>
+      <strong>
+        The Blob <small>that ate the city</small>
+      </strong>
+    </a>
+  );
+}
+function Lobby({ start }: { start: (id: string) => void }) {
+  const [name, setName] = useState(localStorage.getItem("blob-name") || "");
+  const [live, setLive] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [leaders, setLeaders] = useState<{ name: string; score: number }[]>([]);
   useEffect(() => {
-    const invite = sessionStorage.getItem('blob-invite')
-    if (invite) {
-      sessionStorage.removeItem('blob-invite')
-      const n = sessionStorage.getItem('blob-invite-name') ?? ''
-      sessionStorage.removeItem('blob-invite-name')
-      if (n) setName(n)
-      openRoom(invite, n)
-    }
-  }, [openRoom])
-
-  const handleCreate = async () => {
-    saveName(name)
-    try { const { id } = await createRoom(name || 'Blob'); openRoom(id, name) }
-    catch (e) { setError(String(e)) }
-  }
-  const handleJoin = () => {
-    const id = joinId.trim()
-    if (!id) return
-    saveName(name); openRoom(id, name)
-  }
-
-  const send = (msg: any) => conn.current?.send(msg)
-  const copyLink = () => { if (room) navigator.clipboard.writeText(`${location.origin}/room/${room.id}`) }
-
-  const game = room?.game
-
-  if (screen === 'home') {
-    return (
-      <div className="app home">
-        <header className="hero">
-          <h1>The Blob That Ate the City</h1>
-          <p className="tag">A roll-and-write by Joe Hout / Beluga Bliss Games. Grow your blob. Devour the city.</p>
-        </header>
-        <div className="panel">
-          <label className="field">Your name
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="Blob" maxLength={24} />
+    leaderboard()
+      .then(setLeaders)
+      .catch(() => {});
+  }, []);
+  const recent = Object.keys(localStorage)
+    .filter((k) => k.startsWith("played-"))
+    .sort((a, b) => Number(localStorage[b]) - Number(localStorage[a]))
+    .slice(0, 8);
+  return (
+    <main className="lobby">
+      <Brand />
+      <div className="panel">
+        <h1>{invite ? "Join the table" : "Eat the city."}</h1>
+        <p>16 rounds. Two dice. One hungry blob.</p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            localStorage.setItem("blob-name", name.trim());
+            try {
+              if (invite) {
+                start(invite);
+                return;
+              }
+              const { id, token } = await createRoom(
+                name.trim() || "Blob",
+                live,
+              );
+              localStorage.setItem("seat-" + id, token);
+              start(id);
+            } catch {
+              setError("Could not start a game. Try again.");
+              setBusy(false);
+            }
+          }}
+        >
+          <label>
+            Your name
+            <input
+              maxLength={24}
+              placeholder="Blob"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
-          <div className="row">
-            <button className="primary" onClick={handleCreate}>Create room</button>
-          </div>
-          <div className="row join">
-            <input value={joinId} onChange={e => setJoinId(e.target.value)} placeholder="Room code" />
-            <button onClick={handleJoin}>Join</button>
-          </div>
-          {error && <p className="error">{error}</p>}
-        </div>
-        {leaders.length > 0 && (
-          <div className="panel">
-            <h2>Leaderboard</h2>
-            <ul className="leaders">
-              {leaders.map((l, i) => <li key={i}><span>{l.name}</span><b>{l.score}</b></li>)}
-            </ul>
-          </div>
+          {!invite && (
+            <label>
+              <input
+                type="checkbox"
+                checked={live}
+                onChange={(e) => setLive(e.target.checked)}
+              />{" "}
+              Show everyone’s scores during play
+            </label>
+          )}
+          <button className="primary" disabled={busy}>
+            {invite ? "Join game" : "Start game"} →
+          </button>
+          {error}
+        </form>
+        {!invite && <p>Play solo or invite friends after you start.</p>}
+        {recent.length > 0 && (
+          <details>
+            <summary>Recent games</summary>
+            {recent.map((k) => (
+              <a className="row" key={k} href={"/?r=" + k.slice(7)}>
+                {new Date(Number(localStorage[k])).toLocaleString()} ↗
+              </a>
+            ))}
+          </details>
         )}
-        <footer className="foot">Based on the print-and-play by Joe Hout (Beluga Bliss Games).</footer>
+        {leaders.length > 0 && (
+          <details>
+            <summary>High scores</summary>
+            {leaders.map((l, i) => (
+              <div className="row" key={i}>
+                {l.name} · {l.score} pts
+              </div>
+            ))}
+          </details>
+        )}
       </div>
-    )
-  }
-
-  if (!room || !game) {
-    return <div className="app"><p className="muted">Connecting…</p>{error && <p className="error">{error}</p>}</div>
-  }
-
-  return (
-    <GameView
-      room={room}
-      game={game}
-      connected={connected}
-      error={error}
-      hoverCity={hoverCity}
-      hoverDef={hoverDef}
-      setHoverCity={setHoverCity}
-      setHoverDef={setHoverDef}
-      send={send}
-      copyLink={copyLink}
-      onBack={() => { conn.current?.close(); setScreen('home'); setRoom(null) }}
-    />
-  )
+      <footer>
+        Game by Joe Hout · Beluga Bliss Games
+        <br />
+        Unofficial adaptation · Icons from thenounproject.com
+      </footer>
+    </main>
+  );
 }
-
-function GameView(props: {
-  room: RoomView
-  game: GameState
-  connected: boolean
-  error: string
-  hoverCity: Point | null
-  hoverDef: Point | null
-  setHoverCity: (p: Point | null) => void
-  setHoverDef: (p: Point | null) => void
-  send: (msg: any) => void
-  copyLink: () => void
-  onBack: () => void
-}) {
-  const { room, game, connected, error, hoverCity, hoverDef, setHoverCity, setHoverDef, send, copyLink, onBack } = props
-
-  const placeDie = game.place_die
-  const growDie = game.grow_die
-
-  const cityShapeNorm = useMemo(() => {
-    if (!placeDie) return []
-    return normalize(defShapeForDie(game.defs, placeDie))
-  }, [game.defs, placeDie])
-
-  const growShapeNorm = useMemo(() => {
-    if (!growDie) return []
-    return normalize(legendShape(growDie))
-  }, [growDie])
-
-  const cityPreview = useMemo(() => {
-    if (game.phase !== 'placing_city' || !hoverCity) return null
-    const cells = translate(cityShapeNorm, hoverCity.x, hoverCity.y)
-    const err = canPlaceCity(game, cells)
-    return { cells, ok: !err, err }
-  }, [game, hoverCity, cityShapeNorm])
-
-  const defPreview = useMemo(() => {
-    if (game.phase !== 'growing_defs' || !hoverDef || !placeDie) return null
-    const cells = translate(growShapeNorm, hoverDef.x, hoverDef.y)
-    const err = canGrowDef(game, placeDie, cells)
-    return { cells, ok: !err, err }
-  }, [game, hoverDef, growShapeNorm, placeDie])
-
-  const bonusPreview = useMemo(() => {
-    if (game.phase !== 'placing_bonus' || !hoverCity) return null
-    const cells = [hoverCity]
-    const err = canPlaceCity(game, cells)
-    return { cells, ok: !err, err }
-  }, [game, hoverCity])
-
-  const onCityClick = (p: Point) => {
-    if (game.phase === 'placing_city') {
-      const cells = translate(cityShapeNorm, p.x, p.y)
-      if (!canPlaceCity(game, cells)) send({ t: 'place_city', x: p.x, y: p.y })
-    } else if (game.phase === 'placing_bonus') {
-      const err = canPlaceCity(game, [p])
-      if (!err) send({ t: 'place_bonus', x: p.x, y: p.y })
+export default function App() {
+  const [id, start] = useState(
+    invite && localStorage.getItem("seat-" + invite) ? invite : "",
+  );
+  const [room, setRoom] = useState<RoomView>();
+  const [error, setError] = useState("");
+  const ref = useRef<Connection | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    history.replaceState(null, "", "/?r=" + encodeURIComponent(id));
+    let closed = false;
+    let timer: number | undefined;
+    let retries = 0;
+    function open() {
+      ref.current = connect(
+        id,
+        localStorage.getItem("blob-name"),
+        (r, token) => {
+          if (closed) return;
+          if (token) {
+            localStorage.setItem("seat-" + id, token);
+            localStorage.setItem("played-" + id, String(Date.now()));
+          }
+          retries = 0;
+          setRoom(r);
+          setError("");
+        },
+        setError,
+        (ok) => {
+          if (!ok && !closed && timer === undefined) {
+            if (retries >= 5) {
+              setError("Room unavailable. Reload to retry.");
+              return;
+            }
+            setError("Reconnecting…");
+            timer = window.setTimeout(() => {
+              timer = undefined;
+              ref.current?.close();
+              open();
+            }, 1000 * ++retries);
+          }
+        },
+      );
     }
-  }
-  const onDefClick = (p: Point) => {
-    if (game.phase === 'growing_defs' && placeDie) {
-      const cells = translate(growShapeNorm, p.x, p.y)
-      if (!canGrowDef(game, placeDie, cells)) send({ t: 'grow_def', x: p.x, y: p.y })
-    }
-  }
-
-  const roll = game.current_roll
-  const largest = largestDefComponent(game.defs)
-
-  const status = (() => {
-    switch (game.phase) {
-      case 'rolling': return `Round ${game.round + 1} of ${game.rolls.length}. Roll the dice.`
-      case 'choosing': return `Rolled ${roll?.die_a} and ${roll?.die_b}. Choose which die places in the city and which grows the definition.`
-      case 'placing_city': return `Place die ${placeDie}'s definition shape in the city. (Grow die: ${growDie})`
-      case 'growing_defs': return `Grow die ${placeDie}'s definition using the legend shape for die ${growDie}.`
-      case 'placing_bonus': return `Place a bonus 1x1 square (${game.pending_bonus} left).`
-      case 'done': return `Game over! Score: ${game.score}`
-    }
-  })()
-
+    open();
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+      ref.current?.close();
+    };
+  }, [id]);
+  if (!id) return <Lobby start={start} />;
   return (
-    <div className="app game">
-      <div className="topbar">
-        <button className="link" onClick={onBack}>← Lobby</button>
-        <div className="roomtag">Room <code>{room.id}</code> <button className="small" onClick={copyLink}>Copy link</button></div>
-        <div className="conn" style={{ color: connected ? '#7ee081' : '#f66' }}>{connected ? 'connected' : 'disconnected'}</div>
-      </div>
-
-      <div className="layout">
-        <div className="board-col">
-          <div className="panel">
-            <h2>Die Definitions (top) — expand over time</h2>
-            <p className="muted small">Each die owns a starting shape. When you grow a definition, add the rolled die's legend shape adjacent to it. Merged definitions become one lumpy shape.</p>
-            <DefGridView game={game} hover={hoverDef} preview={defPreview} onHover={setHoverDef} onClick={onDefClick} />
-            <div className="legend-row">
-              <span className="muted small">Growth legend:</span>
-              {[1,2,3,4,5,6].map(d => (
-                <span key={d} className="legend-chip" style={{ borderColor: DIE_COLORS[d] }}>
-                  <b style={{color:DIE_COLORS[d]}}>{d}</b>
-                  <MiniShape cells={legendShape(d)} color={DIE_COLORS[d]} />
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="panel">
-            <h2>City (bottom) — place your blob here</h2>
-            <p className="muted small">Place the chosen die's current definition shape. First placement anywhere legal; later must touch your blob orthogonally. Cover buildings fully to score. Cover splats for a bonus 1x1.</p>
-            <CityGridView game={game} hover={hoverCity} preview={cityPreview ?? bonusPreview} onHover={setHoverCity} onClick={onCityClick} />
-          </div>
+    <main>
+      {error && (
+        <div role="alert">
+          {error} <a href={location.href}>Reload</a>
         </div>
-
-        <div className="side-col">
-          <div className="panel">
-            <h2>Round {Math.min(game.round + 1, 16)} / 16</h2>
-            <p className="status">{status}</p>
-            {error && <p className="error">{error}</p>}
-
-            {game.phase === 'rolling' && (
-              <button className="primary" onClick={() => send({ t: 'roll' })}>Roll dice</button>
-            )}
-
-            {game.phase === 'choosing' && roll && (
-              <div className="choices">
-                <p>Rolled: <Die n={roll.die_a} /> <Die n={roll.die_b} /></p>
-                <div className="choice-buttons">
-                  <button onClick={() => send({ t: 'choose', place_die: roll.die_a, grow_die: roll.die_b })}>
-                    Place {roll.die_a} in city, grow with {roll.die_b}
-                  </button>
-                  <button onClick={() => send({ t: 'choose', place_die: roll.die_b, grow_die: roll.die_a })}>
-                    Place {roll.die_b} in city, grow with {roll.die_a}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {game.phase === 'placing_city' && (
-              <div className="choices">
-                <p>Placing die <Die n={placeDie ?? 0} /> (shape has {cityShapeNorm.length} squares). Grow with <Die n={growDie ?? 0} />.</p>
-                <div className="row">
-                  <button onClick={() => send({ t: 'switch_choice' })}>Switch dice</button>
-                  <button onClick={() => send({ t: 'skip_city' })}>Skip city placement (if impossible)</button>
-                </div>
-              </div>
-            )}
-
-            {game.phase === 'growing_defs' && (
-              <div className="choices">
-                <p>Growing definition of die <Die n={placeDie ?? 0} /> using legend <Die n={growDie ?? 0} />.</p>
-                <p className="muted small">Click the definitions grid to place the growth shape.</p>
-              </div>
-            )}
-
-            {game.phase === 'placing_bonus' && (
-              <p>Bonus 1x1s remaining: <b>{game.pending_bonus}</b>. Click the city grid.</p>
-            )}
-
-            {game.phase === 'done' && (
-              <button className="primary" onClick={() => send({ t: 'new_game' })}>New game (host)</button>
-            )}
-          </div>
-
-          <div className="panel">
-            <h2>Score</h2>
-            <div className="scoreline"><span>Buildings fully covered</span><b>{game.score - largest}</b></div>
-            <div className="scoreline"><span>Largest definition area</span><b>{largest}</b></div>
-            <div className="scoreline total"><span>Total</span><b>{game.score}</b></div>
-            <div className="muted small" style={{marginTop:8}}>
-              Category points: cars 5, trucks 7, churches 9, carts 11, shops 13, L/statue 15, skyscrapers 18. Must cover the whole object.
-            </div>
-          </div>
-
-          <div className="panel">
-            <h2>Round tracker</h2>
-            <table className="tracker">
-              <thead><tr><th>#</th><th>City</th><th>Grow</th></tr></thead>
-              <tbody>
-                {Array.from({length:16}, (_,i)=>{
-                  const rec = game.round_log.find(r => r.round === i+1)
-                  return (
-                    <tr key={i} className={rec ? '' : (i===game.round ? 'current':'')}>
-                      <td>{i+1}</td>
-                      <td style={{color: rec?.place_die ? DIE_COLORS[rec.place_die]: undefined}}>{rec?.place_die ?? ''}</td>
-                      <td style={{color: rec?.grow_die ? DIE_COLORS[rec.grow_die]: undefined}}>{rec?.grow_die ?? ''}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="panel">
-            <h2>Players</h2>
-            <ul className="players">
-              {room.players.map((p, i) => (
-                <li key={i} className={p.is_you ? 'you' : ''}>
-                  <span>{p.name}{p.is_you ? ' (you)' : ''}</span>
-                  <span className="muted small">r{p.round+1} · {p.score}pts {p.finished?'✓':''}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="muted small">Seed fingerprint: <code>{room.seed_fingerprint}</code></p>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+      )}
+      {room ? (
+        <Table room={room} send={(m) => ref.current?.send(m)} />
+      ) : (
+        <>
+          <Brand />
+          <p>Opening game…</p>
+        </>
+      )}
+    </main>
+  );
 }
-
-function Die({ n }: { n: number }) {
-  return <span className="die" style={{ background: DIE_COLORS[n] ?? '#666' }}>{n || '?'}</span>
-}
-
-function MiniShape({ cells, color }: { cells: Point[]; color: string }) {
-  const norm = normalize(cells)
-  const w = Math.max(0, ...norm.map(c=>c.x)) + 1
-  const h = Math.max(0, ...norm.map(c=>c.y)) + 1
-  const set = new Set(norm.map(key))
+function Shape({ cells, color }: { cells: Point[]; color: string }) {
+  const w = Math.max(...cells.map((p) => p.x)) + 1,
+    h = Math.max(...cells.map((p) => p.y)) + 1;
   return (
-    <span className="mini-shape" style={{ gridTemplateColumns: `repeat(${w}, 10px)` }}>
-      {Array.from({length: h*w}, (_,i)=>{
-        const x=i%w, y=Math.floor(i/w)
-        return <span key={i} className="mini-cell" style={{ background: set.has(key({x,y}))?color:'transparent' }} />
-      })}
-    </span>
-  )
+    <svg className="shape" viewBox={`0 0 ${Math.max(w, 3)} ${Math.max(h, 3)}`}>
+      {cells.map(({ x, y }) => (
+        <rect
+          key={x + "," + y}
+          x={x + Math.max(0, 3 - w) / 2}
+          y={y + Math.max(0, 3 - h) / 2}
+          width=".95"
+          height=".95"
+          rx=".14"
+          fill={color}
+        />
+      ))}
+    </svg>
+  );
 }
-
-function DefGridView({ game, preview, onHover, onClick }: {
-  game: GameState
-  hover: Point | null
-  preview: { cells: Point[]; ok: boolean; err: string | null } | null
-  onHover: (p: Point | null) => void
-  onClick: (p: Point) => void
+function Dice({
+  base,
+  selected,
+  send,
+}: {
+  base: GameState;
+  selected?: number;
+  send: Send;
 }) {
-  const defs = game.defs
-  const cellMap = new Map(defs.cells.map(([p,d]) => [key(p), d]))
-  const previewSet = new Set((preview?.cells ?? []).map(key))
-  const compForPlace = game.place_die ? new Set(defShapeForDie(defs, game.place_die).map(key)) : null
-
-  // region boundaries every 7
+  const roll = base.current_roll;
+  if (!roll) return null;
+  const { die_a: a, die_b: b } = roll;
   return (
-    <div className="grid def-grid" style={{ gridTemplateColumns: `repeat(${defs.width}, 22px)` }}
-      onMouseLeave={() => onHover(null)}>
-      {Array.from({length: defs.height * defs.width}, (_, i) => {
-        const x = i % defs.width
-        const y = Math.floor(i / defs.width)
-        const k = key({x,y})
-        const owner = cellMap.get(k)
-        const isPreview = previewSet.has(k)
-        const inTarget = compForPlace?.has(k)
-        const borderRight = (x % 7 === 6) ? '2px solid #777' : '1px solid #333'
-        const borderBottom = (y % 7 === 6) ? '2px solid #777' : '1px solid #333'
-        const borderLeft = (x % 7 === 0) ? '2px solid #777' : '1px solid #333'
-        const borderTop = (y % 7 === 0) ? '2px solid #777' : '1px solid #333'
-        let bg = '#111'
-        if (owner) bg = DIE_COLORS[owner] ?? '#888'
-        if (isPreview) bg = preview?.ok ? 'rgba(255,255,255,0.7)' : 'rgba(255,80,80,0.7)'
+    <div className="choices">
+      {[...new Set([a, b])].map((d) => {
+        const other = d === a ? b : a;
         return (
-          <div key={k}
-            className={`cell ${inTarget ? 'target-def' : ''}`}
-            style={{ background: bg, borderRight, borderBottom, borderLeft, borderTop }}
-            onMouseEnter={() => onHover({x,y})}
-            onClick={() => onClick({x,y})}
-            title={owner ? `Die ${owner}` : `${x},${y}`}
-          />
-        )
-      })}
-    </div>
-  )
-}
-
-const CATEGORY_COLORS: Record<number, string> = {
-  5: '#8d6e63',   // cars
-  7: '#78909c',   // trucks
-  9: '#90a4ae',   // churches
-  11: '#a1887f',  // carts
-  13: '#b0bec5',  // shops
-  15: '#ce93d8',  // L-buildings/statue
-  18: '#64b5f6',  // skyscrapers
-}
-
-function CityGridView({ game, preview, onHover, onClick }: {
-  game: GameState
-  hover: Point | null
-  preview: { cells: Point[]; ok: boolean; err: string | null } | null
-  onHover: (p: Point | null) => void
-  onClick: (p: Point) => void
-}) {
-  const { city, blob } = game
-  const blobSet = new Set(blob.map(key))
-  const previewSet = new Set((preview?.cells ?? []).map(key))
-
-  const buildingByCell = new Map<string, { id: number; category: number; name: string }>()
-  for (const b of city.buildings) {
-    for (const c of b.cells) buildingByCell.set(key(c), { id: b.id, category: b.category, name: b.name })
-  }
-  const splatSet = new Set(city.splats.map(key))
-  const claimedSet = new Set(game.claimed_splats.map(key))
-
-  return (
-    <div className="grid city-grid" style={{ gridTemplateColumns: `repeat(${city.width}, 22px)` }}
-      onMouseLeave={() => onHover(null)}>
-      {Array.from({length: city.height * city.width}, (_, i) => {
-        const x = i % city.width
-        const y = Math.floor(i / city.width)
-        const k = key({x,y})
-        const b = buildingByCell.get(k)
-        const isBlob = blobSet.has(k)
-        const isPreview = previewSet.has(k)
-        const isSplat = splatSet.has(k)
-        const isClaimed = claimedSet.has(k)
-
-        let bg = '#1a2a1a'
-        if (b) bg = CATEGORY_COLORS[b.category] ?? '#556'
-        if (b && buildingCovered(game, b.id)) bg = '#4caf50'
-        if (isBlob) bg = '#76ff03'
-        if (isPreview) bg = preview?.ok ? 'rgba(255,255,255,0.75)' : 'rgba(255,80,80,0.75)'
-
-        let content = ''
-        if (isSplat) content = isClaimed || isBlob ? '○' : '●'
-
-        return (
-          <div key={k}
-            className={`cell ${b ? 'building' : ''} ${isBlob ? 'blob' : ''}`}
-            style={{ background: bg }}
-            onMouseEnter={() => onHover({x,y})}
-            onClick={() => onClick({x,y})}
-            title={b ? `${b.name} (${b.category} pts)` + (buildingCovered(game,b.id)?' [COVERED]':'') : isSplat ? 'Splat (bonus 1x1)' : `${x},${y}`}
+          <button
+            key={d}
+            aria-pressed={selected === d}
+            disabled={selected === d}
+            onClick={() => send({ t: "choose", place_die: d, grow_die: other })}
           >
-            {isSplat && <span className={`splat ${isClaimed || isBlob ? 'claimed' : ''}`}>{content}</span>}
-          </div>
-        )
+            <span>
+              City <b style={{ background: colors[d] }}>{d}</b>
+              <Shape
+                cells={normalize(defShapeForDie(base.defs, d))}
+                color={colors[d]}
+              />
+            </span>
+            <i>→</i>
+            <span>
+              Grow <b style={{ background: colors[other] }}>{other}</b>
+              <Shape cells={legendShape(other)} color={colors[other]} />
+            </span>
+          </button>
+        );
       })}
     </div>
-  )
+  );
+}
+function Table({ room: r, send }: { room: RoomView; send: Send }) {
+  const [watch, setWatch] = useState(-1);
+  const [copy, setCopy] = useState("");
+  const me = r.players.findIndex((p) => p.is_you);
+  const other = r.players[watch] ?? (me < 0 ? r.players[0] : undefined);
+  const base = r.base,
+    g = other ? { ...base, defs: other.defs, blob: other.blob } : r.game;
+  const score = other
+    ? other.score
+    : g.city.buildings.reduce(
+        (n, b) => n + (buildingCovered(g, b.id) ? b.category : 0),
+        largestDefComponent(g.defs),
+      );
+  const selected =
+    g.place_die ?? (r.ready ? g.round_log.at(-1)?.place_die : null);
+  const grow = g.phase === "growing_defs";
+  const done = base.finished;
+  const editable = !other && !done;
+  const choosing = g.phase === "choosing";
+  const title = other
+    ? other.name + "’s board"
+    : done
+      ? "Game complete"
+      : r.ready
+        ? "Review your turn"
+        : choosing
+          ? "Choose a pair"
+          : grow
+            ? "Grow die " + selected
+            : g.phase === "placing_bonus"
+              ? "Place bonus · " + g.pending_bonus
+              : "Place in the city";
+  return (
+    <>
+      <header>
+        <Brand />
+        <button
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(location.href);
+              setCopy("Copied!");
+              setTimeout(() => setCopy(""), 2000);
+            } catch {
+              prompt("Share this link", location.href);
+            }
+          }}
+        >
+          {copy || "Invite + "}
+        </button>
+      </header>
+      <nav>
+        {r.players.map((p, i) => (
+          <button
+            key={i}
+            aria-pressed={other ? p === other : p.is_you}
+            onClick={() => setWatch(p.is_you ? -1 : i)}
+          >
+            {p.is_you ? "You" : p.name} ·{" "}
+            {p.finished ? "✓" : "R" + (p.round + 1)}{" "}
+            {p.score !== null && <strong>{p.score} pts</strong>}
+          </button>
+        ))}
+      </nav>
+      <div className="layout">
+        <section className="panel controls">
+          <div className="meta">
+            <span>
+              Round {Math.min(16, (other?.round ?? base.round) + 1)} / 16
+            </span>
+            <span>
+              {score == null ? "Score hidden" : score + " pts"}
+              {editable && r.can_undo ? " · draft" : ""}
+            </span>
+          </div>
+          <h2>{title}</h2>
+          {editable ? (
+            <>
+              <Dice base={base} selected={selected ?? undefined} send={send} />
+              <p>
+                {choosing
+                  ? "Pick the city shape and the piece that will grow it."
+                  : r.ready
+                    ? "Finalize to lock in your placements."
+                    : grow
+                      ? "Touch the highlighted group along an edge."
+                      : g.blob.length
+                        ? "Connect along an edge of your blob."
+                        : "Start anywhere. Cover a star for a bonus."}
+              </p>
+              <div className="actions">
+                <button
+                  disabled={!r.can_undo}
+                  onClick={() => send({ t: "undo" })}
+                >
+                  ↶ Undo
+                </button>
+                <button
+                  disabled={!r.can_redo}
+                  onClick={() => send({ t: "redo" })}
+                >
+                  ↷ Redo
+                </button>
+                <button
+                  disabled={!r.can_undo}
+                  onClick={() => send({ t: "reset" })}
+                >
+                  Reset
+                </button>
+              </div>
+              {r.ready && (
+                <button
+                  className="primary"
+                  onClick={() => send({ t: "finalize", round: base.round })}
+                >
+                  Finalize turn {base.round + 1} ✓
+                </button>
+              )}
+            </>
+          ) : other ? (
+            me >= 0 ? (
+              <button className="primary" onClick={() => setWatch(-1)}>
+                Back to my turn
+              </button>
+            ) : (
+              <p>Spectating</p>
+            )
+          ) : (
+            <a href="/" className="row">
+              Start another game →
+            </a>
+          )}
+        </section>
+        {(["city", "growth"] as const).map((kind) => (
+          <Board
+            key={[kind, watch, g.round, g.phase, selected, g.blob.length].join(
+              "-",
+            )}
+            g={g}
+            growth={kind === "growth"}
+            active={
+              editable && !r.ready && !choosing && grow === (kind === "growth")
+            }
+            send={send}
+          />
+        ))}
+        <section className="panel info">
+          <details>
+            <summary>Score guide</summary>
+            <p>
+              Fully cover an object to score. Each square in your largest
+              connected growth group adds one point.
+            </p>
+            {[5, 7, 9, 11, 13, 15, 18].map((n) => {
+              const bs = g.city.buildings.filter((b) => b.category === n);
+              return (
+                <div className="row" key={n}>
+                  {n === 15 ? "L-building / Statue" : bs[0].name} · {n} pts{" "}
+                  <strong>
+                    {bs.filter((b) => buildingCovered(g, b.id)).length} /{" "}
+                    {bs.length}
+                  </strong>
+                </div>
+              );
+            })}
+            <div className="row">
+              Largest group <strong>{largestDefComponent(g.defs)}</strong>
+            </div>
+          </details>
+          <details>
+            <summary>How to play</summary>
+            <p>
+              Everyone gets the same rolls. Place the whole city shape, then
+              attach the smaller piece to that die on the growth board. Join
+              groups to use the combined shape on future turns. No turning,
+              flipping or overlapping.
+            </p>
+            <p>
+              Tap to preview, adjust with arrows and confirm each piece. Pick
+              the other pair to restart with swapped dice. A splat earns a free
+              square. Impossible steps are skipped.
+            </p>
+          </details>
+          {r.is_host && (
+            <label>
+              <input
+                type="checkbox"
+                checked={r.live_scores}
+                onChange={(e) => send({ t: "scores", live: e.target.checked })}
+              />{" "}
+              Show live scores to everyone
+            </label>
+          )}
+          <a href="/">Leave game</a>
+        </section>
+      </div>
+    </>
+  );
+}
+function Board({
+  g,
+  growth,
+  active,
+  send,
+}: {
+  g: GameState;
+  growth: boolean;
+  active: boolean;
+  send: Send;
+}) {
+  const [pos, set] = useState<Point>();
+  const [hover, peek] = useState<Point>();
+  const { width: w, height: h } = growth ? g.defs : g.city;
+  const bonus = g.phase === "placing_bonus";
+  const shape = !active
+    ? []
+    : growth
+      ? legendShape(g.grow_die!)
+      : bonus
+        ? [origin]
+        : normalize(defShapeForDie(g.defs, g.place_die!));
+  // A dot marks the first filled square, including for pieces with an empty corner.
+  const hints = useMemo(() => {
+    if (!active || (!growth && !g.blob.length)) return [];
+    const points: Point[] = [];
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const placed = translate(shape, x, y);
+        if (
+          !(growth
+            ? canGrowDef(g, g.place_die!, placed)
+            : canPlaceCity(g, placed))
+        )
+          points.push(placed[0]);
+      }
+    return points;
+  }, [g, active, growth, w, h]);
+  const anchor = pos ?? hover;
+  const cells = anchor ? translate(shape, anchor.x, anchor.y) : [];
+  const invalid =
+    anchor &&
+    (growth ? canGrowDef(g, g.place_die!, cells) : canPlaceCity(g, cells));
+  const target = new Set(
+    active && growth
+      ? defShapeForDie(g.defs, g.place_die!).map((p) => p.y * w + p.x)
+      : [],
+  );
+  function point(e: React.MouseEvent<SVGSVGElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.floor(((e.clientX - box.left) * w) / box.width) - shape[0].x,
+      y: Math.floor(((e.clientY - box.top) * h) / box.height) - shape[0].y,
+    };
+  }
+  function move(x: number, y: number) {
+    set({
+      x: Math.max(-2, Math.min(w - 1, (pos?.x ?? Math.floor(w / 2)) + x)),
+      y: Math.max(-2, Math.min(h - 1, (pos?.y ?? Math.floor(h / 2)) + y)),
+    });
+  }
+  return (
+    <section
+      className={
+        "panel board " +
+        (growth ? "growth" : "city") +
+        (active ? " active" : "")
+      }
+    >
+      <div className="meta">
+        {growth ? "Growth board" : "City"}
+        <span>
+          {active
+            ? pos
+              ? "Adjust placement"
+              : "Tap to preview"
+            : growth
+              ? "21 × 14"
+              : "24 × 24"}
+        </span>
+      </div>
+      <svg
+        className="grid"
+        viewBox={`0 0 ${w} ${h}`}
+        onPointerMove={(e) => {
+          if (active && e.pointerType === "mouse") peek(point(e));
+        }}
+        onPointerLeave={() => peek(undefined)}
+        onClick={(e) => {
+          if (active) set(point(e));
+        }}
+      >
+        {growth ? (
+          <>
+            <defs>
+              <pattern
+                id="lines"
+                width="1"
+                height="1"
+                patternUnits="userSpaceOnUse"
+              >
+                <path
+                  d="M1 0H0V1"
+                  stroke="#acc4bb"
+                  fill="none"
+                  strokeWidth=".055"
+                />
+              </pattern>
+            </defs>
+            <rect width={w} height={h} fill="url(#lines)" />
+            {g.defs.cells.map(([p, d], i) => (
+              <g
+                key={i}
+                opacity={active && !target.has(p.y * w + p.x) ? 0.38 : 1}
+              >
+                <rect
+                  {...p}
+                  width=".99"
+                  height=".99"
+                  rx=".12"
+                  fill={colors[d]}
+                />
+                {g.defs.cells.findIndex(([, n]) => n === d) === i && (
+                  <text
+                    x={p.x + 0.5}
+                    y={p.y + 0.78}
+                    fontSize=".8"
+                    fontWeight="bold"
+                    fill="white"
+                    textAnchor="middle"
+                  >
+                    {d}
+                  </text>
+                )}
+              </g>
+            ))}
+          </>
+        ) : (
+          <>
+            <svg width="24" height="24" viewBox="601 1373 1648 1648">
+              <image href={sheet} width="2329" height="3237" opacity=".68" />
+            </svg>
+            {g.city.splats.map((p, i) => (
+              <text
+                key={i}
+                x={p.x + 0.5}
+                y={p.y + 0.86}
+                fontSize="1.08"
+                textAnchor="middle"
+                fill="#c25400"
+                stroke="#fff5c2"
+                strokeWidth=".06"
+              >
+                ★
+              </text>
+            ))}
+            {g.blob.map((p, i) => (
+              <rect
+                key={i}
+                {...p}
+                width=".99"
+                height=".99"
+                rx=".14"
+                fill="#086c60"
+                opacity=".84"
+              />
+            ))}
+          </>
+        )}
+        {!pos &&
+          hints.map(({ x, y }) => (
+            <circle
+              key={x + "," + y}
+              cx={x + 0.5}
+              cy={y + 0.5}
+              r=".19"
+              fill="#076052"
+              stroke="white"
+              strokeWidth=".06"
+            />
+          ))}
+        {cells.map((p, i) => (
+          <rect
+            {...p}
+            key={i}
+            width="1"
+            height="1"
+            rx=".12"
+            fill={invalid ? "#ff655a" : "#bded49"}
+            fillOpacity=".8"
+            stroke={invalid ? "#aa231f" : "#163d32"}
+            strokeWidth=".07"
+          />
+        ))}
+      </svg>
+      {active && (
+        <>
+          <div className="adjust">
+            {["←", "↑", "↓", "→"].map((a, i) => (
+              <button
+                key={a}
+                aria-label={"Move " + ["left", "up", "down", "right"][i]}
+                onClick={() => move([-1, 0, 0, 1][i], [0, -1, 1, 0][i])}
+              >
+                {a}
+              </button>
+            ))}
+            <button
+              className="primary"
+              disabled={!pos || !!invalid}
+              onClick={() =>
+                send({
+                  t: growth ? "grow_def" : bonus ? "place_bonus" : "place_city",
+                  ...pos,
+                })
+              }
+            >
+              {growth ? "Grow" : "Place"}
+            </button>
+          </div>
+          <small role="status">
+            {invalid ||
+              (pos
+                ? "Tap another spot or use arrows to adjust."
+                : hints.length
+                  ? "Dots show legal starting squares."
+                  : "Tap a square to position your piece.")}
+          </small>
+        </>
+      )}
+    </section>
+  );
 }

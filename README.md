@@ -18,7 +18,15 @@ This is an unofficial fan-made digital adaptation for playtesting/convenience. I
 - **Scoring:** points for each fully covered building/object (cars 5, trucks 7, churches 9, carts 11, shops 13, L-buildings/statue 15, skyscrapers 18) + the number of squares in the largest merged definition shape in the top grid.
 - **Multiplayer:** rooms share the same 16 dice rolls (same seed). Each player plays their own blob. Compare scores at the end.
 
-The city layout/definitions are encoded from the published sheet description; if you spot a mismatch vs the real sheet image, please open an issue.
+The city was checked cell by cell against the included sheet. Rules version 3 corrects the starting row of dice 4–6. Previously saved boards retain their original coordinates.
+
+## Playing and saving
+
+Choose a pair to see its placement on the city. Dots indicate legal starting squares. Tap to preview, adjust with the arrows, then place the piece. Switching pairs starts the same roll again. Undo restores the previous draft, including after a switch. Reset returns to the start of the roll. Finalize locks the turn and reveals the next roll.
+
+Select a player to inspect their finalized boards. Live totals default to hidden until everyone finishes. The host can change this during play. Because the boards are visible, players can still work out each other’s scores.
+
+Each new game gets a separate room in SQLite at `$DATA_DIR/blob.db` (default `./data/blob.db`). The `rooms` table stores game state including drafts. Query `SELECT * FROM game_history ORDER BY updated_at DESC` for one row per player per game. Keep this database private because it contains seat tokens. The browser stores the tokens for resuming games and lists the eight most recently visited games. Share the invite link to add a new player. Clearing browser storage loses access to existing seats.
 
 ## Stack
 
